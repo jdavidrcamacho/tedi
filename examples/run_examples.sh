@@ -26,12 +26,12 @@ done
 # Pattern match for optiomns.
 pattern='^\-[h|v]$'
 
-for file in $(find "examples/" -name *.py)
+for file in $(find "examples/" -name '*.py')
 do
     if [ "$verbose" = true ]; then
-        python3 $file
+        poetry run python "$file"
     else
-        python3 $file > /dev/null
+        poetry run python "$file" > /dev/null
     fi
 
     if [ $? = 0 ]; then
@@ -40,7 +40,6 @@ do
         echo "failure: $? when running $file"
         exit 1
     fi
-    sleep 2
 done
 
 echo "SUCCESS - all examples run without error."

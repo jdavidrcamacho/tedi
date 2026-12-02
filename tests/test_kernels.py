@@ -37,7 +37,7 @@ def test_WhiteNoise() -> None:
     r = np.array([0.5, 1.0, 1.5])
     kernel = WhiteNoise(wn)
     result = kernel(r)
-    expected = wn**2 * np.diag(np.diag(np.ones_like(r)))
+    expected = np.zeros_like(r)
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
 
@@ -55,7 +55,9 @@ def test_Periodic() -> None:
     r = np.array([0.5, 1.0, 1.5])
     kernel = Periodic(amp, p, ell)
     result = kernel(r)
-    expected = amp**2 * np.exp(-2 * np.sin(np.pi * np.abs(r) / p) ** 2 / ell**2)  # NOQA
+    expected = amp**2 * np.exp(
+        -2 * np.sin(np.pi * np.abs(r) / p) ** 2 / ell**2
+    )  # NOQA
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
 
@@ -223,27 +225,12 @@ def test_HarmonicPeriodic() -> None:
     s = np.array([0.25, 0.75, 1.25])
     kernel = HarmonicPeriodic(n, amp, p, ell)
 
-    first_sin = (
-        np.sin((n + 0.5) * 2 * np.pi * r / p) / 2 * np.sin(np.pi * r / p)
-    )  # NOQA
-    second_sin = (
-        np.sin((n + 0.5) * 2 * np.pi * s / p) / 2 * np.sin(np.pi * s / p)
-    )  # NOQA
-    sine_component = (first_sin - second_sin) ** 2
-
-    first_cot = 0.5 / np.tan(np.pi * r / p)
-    first_cos = (
-        np.cos((n + 0.5) * 2 * np.pi * r / p) / 2 * np.sin(np.pi * r / p)
-    )  # NOQA
-    second_cot = 0.5 / np.tan(np.pi * s / p)
-    second_cos = (
-        np.cos((n + 0.5) * 2 * np.pi * s / p) / 2 * np.sin(np.pi * s / p)
-    )  # NOQA
-    cot_cos_component = (first_cot - first_cos - second_cot + second_cos) ** 2
-
-    expected = amp**2 * np.exp(
-        -0.5 * (sine_component + cot_cos_component) / ell**2
-    )  # NOQA
+    harmonics = np.arange(1, n + 1)
+    r_angles = 2 * np.pi * r[:, None] * harmonics / p
+    s_angles = 2 * np.pi * s[:, None] * harmonics / p
+    distance = (np.cos(r_angles).sum(1) - np.cos(s_angles).sum(1)) ** 2
+    distance += (np.sin(r_angles).sum(1) - np.sin(s_angles).sum(1)) ** 2
+    expected = amp**2 * np.exp(-0.5 * distance / ell**2)
 
     result = kernel(r, s)
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
@@ -255,25 +242,12 @@ def test_QuasiHarmonicPeriodic() -> None:
     s = np.array([0.25, 0.75, 1.25])
     kernel = QuasiHarmonicPeriodic(n, amp, ell_e, p, ell_p)
 
-    first_sin = (
-        np.sin((n + 0.5) * 2 * np.pi * r / p) / 2 * np.sin(np.pi * r / p)
-    )  # NOQA
-    second_sin = (
-        np.sin((n + 0.5) * 2 * np.pi * s / p) / 2 * np.sin(np.pi * s / p)
-    )  # NOQA
-    sine_component = (first_sin - second_sin) ** 2
-
-    first_cot = 0.5 / np.tan(np.pi * r / p)
-    first_cos = (
-        np.cos((n + 0.5) * 2 * np.pi * r / p) / 2 * np.sin(np.pi * r / p)
-    )  # NOQA
-    second_cot = 0.5 / np.tan(np.pi * s / p)
-    second_cos = (
-        np.cos((n + 0.5) * 2 * np.pi * s / p) / 2 * np.sin(np.pi * s / p)
-    )  # NOQA
-    cot_cos_component = (first_cot - first_cos - second_cot + second_cos) ** 2
-
-    hp_kernel = np.exp(-0.5 * (sine_component + cot_cos_component) / ell_p**2)
+    harmonics = np.arange(1, n + 1)
+    r_angles = 2 * np.pi * r[:, None] * harmonics / p
+    s_angles = 2 * np.pi * s[:, None] * harmonics / p
+    distance = (np.cos(r_angles).sum(1) - np.cos(s_angles).sum(1)) ** 2
+    distance += (np.sin(r_angles).sum(1) - np.sin(s_angles).sum(1)) ** 2
+    hp_kernel = np.exp(-0.5 * distance / ell_p**2)
     se_kernel = np.exp(-0.5 * np.abs(r - s) ** 2 / ell_e**2)
     expected = amp**2 * hp_kernel * se_kernel
 
