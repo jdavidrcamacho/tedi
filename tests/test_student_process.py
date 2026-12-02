@@ -56,7 +56,9 @@ def test_new_kernel():
     updated_kernel = tp.new_kernel(kernel, new_params)
     updated_params = tp._kernel_pars(updated_kernel)
     assert updated_params[0] == 2.0, "First parameter should be updated to 2.0"
-    assert updated_params[1] == 0.5, "Second parameter should be updated to 0.5"  # NOQA
+    assert (
+        updated_params[1] == 0.5
+    ), "Second parameter should be updated to 0.5"  # NOQA
 
 
 def test_compute_matrix():

@@ -1,4 +1,4 @@
-"""Student-t process class."""
+"""Student-t process regression."""
 
 from typing import Callable, Optional, Tuple
 
@@ -6,294 +6,232 @@ import numpy as np
 from scipy.linalg import LinAlgError, cho_factor, cho_solve  # type: ignore
 from scipy.special import loggamma  # type: ignore
 
-from .utils.kernels import Product, Sum
+from . import kernels
+from .utils.kernels import Kernel, Product, Sum, rebuild_kernel
 
 
 class CreateProcess:
-    """
-    A class to create a Student-t Process (TP).
-
-    Warning:
-        This implementation is not as developed and tested as the Gaussian
-        Process class.
-
-    Args:
-        kernel (Callable): The covariance function.
-        degrees (int): The degrees of freedom for the Student-t process.
-        mean (Callable): The mean function.
-        time (np.ndarray): The time array.
-        y (np.ndarray): The measurements array.
-        yerr (Optional[np.ndarray], default=None): The measurement errors.
-            Defaults to a small identity matrix if None.
-    """
+    """Create a Student-t process with finite covariance."""
 
     def __init__(
         self,
-        kernel: Callable,
-        degrees: int,
+        kernel: Kernel,
+        degrees: float,
         mean: Callable,
         time: np.ndarray,
         y: np.ndarray,
         yerr: Optional[np.ndarray] = None,
-    ):  # NOQA
-        """Initialize Student-t process."""
+    ) -> None:
+        """Initialize and validate a Student-t process."""
+        if degrees != np.inf and degrees <= 2:
+            raise ValueError("degrees must be greater than 2")
         self.kernel = kernel
         self.degrees = degrees
         self.mean = mean
-        self.time = time
-        self.y = y
+        self.time = np.asarray(time, dtype=float)
+        self.y = np.asarray(y, dtype=float)
+        if self.time.ndim != 1 or self.y.ndim != 1:
+            raise ValueError("time and y must be one-dimensional arrays")
+        if self.time.shape != self.y.shape:
+            raise ValueError("time and y must have the same shape")
         self.yerr = (
-            yerr if yerr is not None else 1e-12 * np.identity(self.time.size)
-        )  # NOQA
+            np.asarray(yerr, dtype=float)
+            if yerr is not None
+            else np.full(self.time.shape, 1e-12)
+        )
+        if self.yerr.ndim != 1 or self.yerr.shape != self.time.shape:
+            raise ValueError(
+                "yerr must be a one-dimensional array matching time"
+            )
+        if np.any(self.yerr < 0):
+            raise ValueError("yerr values must be non-negative")
+        self.yerr2 = self.yerr**2
 
-    def _kernel_pars(self, kernel: Callable) -> np.ndarray:
-        """
-        Retrieve the parameters of the specified kernel.
+    def _kernel_pars(self, kernel: Kernel) -> np.ndarray:
+        """Return kernel parameters."""
+        return kernel.pars
 
-        Args:
-            kernel (Callable): The kernel function.
-
-        Returns:
-            np.ndarray: The parameters of the kernel.
-        """
-        return kernel.pars  # type: ignore
+    def _evaluate_kernel(
+        self,
+        kernel: Kernel,
+        r: np.ndarray,
+        s: np.ndarray,
+        include_white_noise: bool = True,
+    ) -> np.ndarray:
+        """Evaluate stationary, harmonic, and nested composite kernels."""
+        if isinstance(kernel, Sum):
+            return np.sum(
+                [
+                    self._evaluate_kernel(k, r, s, include_white_noise)
+                    for k in kernel.base_kernels
+                ],
+                axis=0,
+            )
+        if isinstance(kernel, Product):
+            return np.prod(
+                [
+                    self._evaluate_kernel(k, r, s, include_white_noise)
+                    for k in kernel.base_kernels
+                ],
+                axis=0,
+            )
+        if isinstance(kernel, kernels.WhiteNoise):
+            shape = np.broadcast_shapes(r.shape, s.shape)
+            if not include_white_noise:
+                return np.zeros(shape)
+            return kernel.wn**2 * np.eye(shape[0], shape[1])
+        if isinstance(
+            kernel, (kernels.HarmonicPeriodic, kernels.QuasiHarmonicPeriodic)
+        ):
+            return kernel(r, s)
+        return kernel(r - s)
 
     def _kernel_matrix(
-        self, kernel: Callable, time: Optional[np.ndarray] = None
-    ) -> np.ndarray:  # NOQA
-        """
-        Compute the covariance matrix given a kernel and time array.
-
-        Args:
-            kernel (Callable): The kernel function.
-            time (Optional[np.ndarray], default=None): The time points.
-                If None, uses the time points provided during initialization.
-
-        Returns:
-            np.ndarray: The covariance matrix.
-        """
-        if time is None:
-            r = self.time[:, None] - self.time[None, :]
-        else:
-            r = time[:, None] - time[None, :]
-        return kernel(r)
+        self, kernel: Kernel, time: Optional[np.ndarray] = None
+    ) -> np.ndarray:
+        """Return the prior kernel matrix at ``time``."""
+        points = self.time if time is None else np.asarray(time, dtype=float)
+        return self._evaluate_kernel(kernel, points[:, None], points[None, :])
 
     def _predict_kernel_matrix(
-        self, kernel: Callable, time: np.ndarray
-    ) -> np.ndarray:  # NOQA
-        """
-        Compute the prediction kernel matrix for the specified kernel.
-
-        Args:
-            kernel (Callable): The kernel function.
-            time (np.ndarray): The time points for prediction.
-
-        Returns:
-            np.ndarray: The prediction kernel matrix.
-        """
-        r = time[:, None] - self.time[None, :]
-        return kernel(r)
+        self, kernel: Kernel, time: np.ndarray
+    ) -> np.ndarray:
+        """Return cross-covariance with observation times."""
+        points = np.asarray(time, dtype=float)
+        return self._evaluate_kernel(
+            kernel,
+            points[:, None],
+            self.time[None, :],
+            include_white_noise=False,
+        )
 
     def _mean_function(
-        self, mean: Callable, time: Optional[np.ndarray] = None
-    ) -> np.ndarray:  # NOQA
-        """
-        Compute the mean function values at the given time points.
+        self, mean: Optional[Callable], time: Optional[np.ndarray] = None
+    ) -> np.ndarray:
+        """Evaluate a mean function, or zero when it is absent."""
+        points = self.time if time is None else time
+        return mean(points) if mean is not None else np.zeros_like(points)
 
-        Args:
-            mean (Callable): The mean function.
-            time (Optional[np.ndarray], default=None): The time points.
-                Defaults to the time points provided during initialization.
-
-        Returns:
-            np.ndarray: The mean function values.
-        """
-        if time is None:
-            time = self.time
-        return mean(time) if mean is not None else np.zeros_like(time)
-
-    def new_kernel(self, kernel: Callable, new_pars: list) -> Callable:
-        """
-        Update the parameters of the given kernel.
-
-        Args:
-            kernel (Callable): The original kernel function.
-            new_pars (list): The new hyperparameters for the kernel.
-
-        Returns:
-            Callable: The updated kernel function.
-        """
-        if isinstance(kernel, Sum):
-            k1_params = new_pars[: len(kernel.base_kernels[0].pars)]  # NOQA
-            k2_params = new_pars[len(kernel.base_kernels[0].pars) :]  # NOQA
-            new_k1 = type(kernel.base_kernels[0])(*k1_params)
-            new_k2 = type(kernel.base_kernels[1])(*k2_params)
-            return new_k1 + new_k2
-        elif isinstance(kernel, Product):
-            k1_params = new_pars[: len(kernel.base_kernels[0].pars)]
-            k2_params = new_pars[len(kernel.base_kernels[0].pars) :]  # NOQA
-            new_k1 = type(kernel.base_kernels[0])(*k1_params)
-            new_k2 = type(kernel.base_kernels[1])(*k2_params)
-            return new_k1 * new_k2
-        else:
-            return type(kernel)(*new_pars)  # type: ignore
+    def new_kernel(self, kernel: Kernel, new_pars: list[float]) -> Kernel:
+        """Rebuild a possibly nested kernel with new parameters."""
+        return rebuild_kernel(kernel, new_pars)
 
     def compute_matrix(
         self,
-        kernel: Callable,
+        kernel: Kernel,
         time: np.ndarray,
         nugget: bool = False,
         shift: bool = False,
-    ) -> np.ndarray:  # NOQA
-        """
-        Construct the covariance matrix used in the log marginal likelihood.
-
-        Args:
-            kernel (Callable): The covariance kernel function.
-            time (np.ndarray): The time points.
-            nugget (bool, default=False): Whether to add a nugget term to the
-                matrix to ensure positive definiteness.
-            shift (bool, default=False): Whether to shift the eigenvalues to
-                ensure positive definiteness.
-
-        Returns:
-            np.ndarray: The covariance matrix.
-        """
-        # Our K starts empty
-        K = np.zeros((time.size, time.size))
-        # Then we calculate the covariance matrix
-        k = self._kernel_matrix(kernel, self.time)
-        # addition of the measurement errors
-        diag = self.yerr * np.identity(self.time.size)
-        K = k + diag
-        # more "weight" to the diagonal to avoid a ill-conditioned matrix
+    ) -> np.ndarray:
+        """Construct the covariance matrix used by the likelihood."""
+        points = np.asarray(time, dtype=float)
+        if points.ndim != 1 or points.shape != self.time.shape:
+            raise ValueError(
+                "time must be one-dimensional and match observations"
+            )
+        covariance = self._kernel_matrix(kernel, points) + np.diag(self.yerr2)
         if nugget:
-            nugget_value = 0.01  # might be too big
-            K = (1 - nugget_value) * K + nugget_value * np.diag(np.diag(K))
-        # shifting eigenvalues to avoid a ill-conditioned matrix
+            covariance += 0.01 * np.identity(points.size)
         if shift:
-            shift_value = 0.01  # might be too big
-            K = K + shift_value * np.identity(self.time.size)
-        return K
+            covariance += 0.01 * np.identity(points.size)
+        return covariance
 
     def log_likelihood(
         self,
-        kernel: Callable,
-        degrees: int,
+        kernel: Kernel,
+        degrees: float,
         mean: Optional[Callable] = None,
         nugget: bool = False,
         shift: bool = False,
-    ) -> float:  # NOQA
-        """
-        Compute the marginal log likelihood of the Student-t process.
-
-        Args:
-            kernel (Callable): The covariance function.
-            degrees (int): The degrees of freedom.
-            mean (Optional[Callable], default=None): The mean function.
-            nugget (bool, default=False): Whether to add a nugget term to the
-                covariance matrix.
-            shift (bool, default=False): Whether to shift the eigenvalues of
-                the covariance matrix.
-
-        Returns:
-            float: The marginal log likelihood.
-        """
-        # covariance matrix calculation
-        K = self.compute_matrix(kernel, self.time, nugget, shift)
-        # calculation of y having into account the mean funtion
-        if mean:
-            y = self.y - mean(self.time)
-        else:
-            y = self.y
-        # log marginal likelihood calculation
+    ) -> float:
+        """Compute the Student-t process log marginal likelihood."""
+        if degrees != np.inf and degrees <= 2:
+            raise ValueError("degrees must be greater than 2")
+        covariance = self.compute_matrix(kernel, self.time, nugget, shift)
+        selected_mean = self.mean if mean is None else mean
+        residual = self.y - self._mean_function(selected_mean)
         try:
-            L1 = cho_factor(K, overwrite_a=True, lower=False)
-            beta = np.dot(y.T, cho_solve(L1, y))
-            log_like = (
-                loggamma(0.5 * (degrees + y.size))
-                - 0.5 * y.size * np.log((degrees - 2) * np.pi)
-                - np.sum(np.log(np.diag(L1[0])))
-                - 0.5 * (degrees + y.size) * np.log(1 + beta / (degrees - 2))
-                - loggamma(0.5 * degrees)
-            )
+            factor = cho_factor(covariance, lower=False, check_finite=False)
+            beta = float(np.dot(residual.T, cho_solve(factor, residual)))
+            log_determinant_half = np.sum(np.log(np.diag(factor[0])))
+            if degrees == np.inf:
+                result = (
+                    -0.5 * beta
+                    - log_determinant_half
+                    - 0.5 * residual.size * np.log(2 * np.pi)
+                )
+            else:
+                result = (
+                    loggamma(0.5 * (degrees + residual.size))
+                    - loggamma(0.5 * degrees)
+                    - 0.5 * residual.size * np.log((degrees - 2) * np.pi)
+                    - log_determinant_half
+                    - 0.5
+                    * (degrees + residual.size)
+                    * np.log1p(beta / (degrees - 2))
+                )
         except LinAlgError:
-            return -np.inf
-        return np.real(log_like)
+            return float("-inf")
+        return float(np.real(result))
 
     def sample(
-        self, kernel: Callable, degrees: int, time: np.ndarray
-    ) -> np.ndarray:  # NOQA
-        """
-        Sample from the Student-t process.
-
-        Args:
-            kernel (Callable): The covariance function.
-            degrees (int): The degrees of freedom.
-            time (np.ndarray): The time points.
-
-        Returns:
-            np.ndarray: A sample from the Student-t process.
-        """
-        mean = np.zeros_like(self.time)
-        x = (
-            1
-            if degrees == np.inf
-            else np.random.chisquare(degrees, time.size) / degrees
-        )
-        cov = self.compute_matrix(kernel, time)
-        z = np.random.multivariate_normal(mean, cov, 1)
-        sample = mean + z / np.sqrt(x)  # type: ignore
-        return sample.flatten()
+        self, kernel: Kernel, degrees: float, time: np.ndarray
+    ) -> np.ndarray:
+        """Draw a sample whose covariance equals the kernel matrix."""
+        if degrees != np.inf and degrees <= 2:
+            raise ValueError("degrees must be greater than 2")
+        points = np.asarray(time, dtype=float)
+        covariance = self._kernel_matrix(kernel, points)
+        if degrees == np.inf:
+            return np.random.multivariate_normal(
+                np.zeros_like(points), covariance
+            )
+        scale = covariance * (degrees - 2) / degrees
+        normal = np.random.multivariate_normal(np.zeros_like(points), scale)
+        mixing = np.random.chisquare(degrees) / degrees
+        return normal / np.sqrt(mixing)
 
     def prediction(
         self,
-        kernel: Optional[Callable] = None,
-        degrees: Optional[int] = None,
+        kernel: Optional[Kernel] = None,
+        degrees: Optional[float] = None,
         mean: Optional[Callable] = None,
         time: Optional[np.ndarray] = None,
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Predict the conditional distribution of the Student-t.
-
-        Args:
-            kernel (Optional[Callable], default=None): The covariance function.
-                If None, uses the kernel provided during initialization.
-            degrees (Optional[int], default=None): The degrees of freedom.
-                If None, uses the degrees provided during initialization.
-            mean (Optional[Callable], default=None): The mean function.
-                If None, uses the mean function provided during initialization.
-            time (Optional[np.ndarray], default=None): The new time points for
-                prediction. If None, uses the time points provided during
-                initialization.
-
-        Returns:
-            Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: The
-                predicted mean, standard deviation, and covariance matrix,
-                and time used.
-        """
-        kernel = kernel if kernel else self.kernel
-        degrees = degrees if degrees is not None else self.degrees
-        mean = mean if mean else self.mean
-        time = time if time is not None else self.time
-        r = self.y - mean(time) if mean else self.y  # type: ignore
-        cov = self._kernel_matrix(kernel, self.time)
-        L1 = cho_factor(cov)
-        sol = cho_solve(L1, r)
-        Kstar = self._predict_kernel_matrix(kernel, time)
-        Kstarstar = self._kernel_matrix(kernel, time)
-        y_mean = (
-            np.dot(Kstar, sol) + self._mean_function(mean, time)
-            if mean  # type: ignore
-            else np.dot(Kstar, sol)
+        """Predict the conditional Student-t distribution at new times."""
+        selected_kernel = self.kernel if kernel is None else kernel
+        selected_degrees = self.degrees if degrees is None else degrees
+        selected_mean = self.mean if mean is None else mean
+        points = self.time if time is None else np.asarray(time, dtype=float)
+        residual = self.y - self._mean_function(selected_mean, self.time)
+        covariance = self.compute_matrix(selected_kernel, self.time)
+        factor = cho_factor(covariance, check_finite=False)
+        solution = cho_solve(factor, residual)
+        cross_covariance = self._predict_kernel_matrix(selected_kernel, points)
+        prior_covariance = self._evaluate_kernel(
+            selected_kernel,
+            points[:, None],
+            points[None, :],
+            include_white_noise=False,
         )
-        kstarT_k_kstar = [
-            np.dot(Kstar, cho_solve(L1, Kstar[i, :])) for i in range(time.size)
-        ]
-        y_cov = Kstarstar - np.array(kstarT_k_kstar)
-        var1 = degrees - 2 + np.dot(r.T, sol)
-        var2 = degrees - 2 + r.size
-        # To check np.abs, without it becomes negative
-        y_var = np.abs(var1 * np.diag(y_cov) / var2)
-        y_std = np.sqrt(y_var)
-        return y_mean, y_std, y_cov
+        predicted_mean = cross_covariance @ solution + self._mean_function(
+            selected_mean, points
+        )
+        conditional_scale = prior_covariance - cross_covariance @ cho_solve(
+            factor, cross_covariance.T
+        )
+        conditional_scale = 0.5 * (conditional_scale + conditional_scale.T)
+        if selected_degrees == np.inf:
+            multiplier = 1.0
+        else:
+            beta = float(np.dot(residual.T, solution))
+            multiplier = (selected_degrees - 2 + beta) / (
+                selected_degrees - 2 + residual.size
+            )
+        predicted_covariance = multiplier * conditional_scale
+        predicted_variance = np.clip(np.diag(predicted_covariance), 0, None)
+        return (
+            predicted_mean,
+            np.sqrt(predicted_variance),
+            predicted_covariance,
+        )

@@ -89,7 +89,9 @@ class WhiteNoise(Kernel):
         Returns:
             np.ndarray: Diagonal matrix with the white noise amplitude squared.
         """
-        return self.wn**2 * np.diag(np.diag(np.ones_like(r)))
+        if r.ndim == 2:
+            return self.wn**2 * np.eye(*r.shape)
+        return self.wn**2 * np.equal(r, 0)
 
 
 class SquaredExponential(Kernel):
@@ -257,9 +259,9 @@ class RationalQuadratic(Kernel):
         Returns:
             np.ndarray: Kernel value computed.
         """
-        return self.amp**2 * (1 + 0.5 * r**2 / (self.alpha * self.ell**2)) ** (
-            -self.alpha
-        )
+        return self.amp**2 * (
+            1 + 0.5 * r**2 / (self.alpha * self.ell**2)
+        ) ** (-self.alpha)
 
 
 class Cosine(Kernel):
@@ -425,11 +427,8 @@ class RQP(Kernel):
 
     This kernel combines the properties of the periodic kernel and the rational
     quadratic kernel. The behavior of the RQP kernel changes with the parameter
-    alpha:
-
-    - As alpha approaches infinity, the RQP kernel approaches the
-    quasi-periodic kernel.
-    - As alpha approaches zero, the RQP kernel approaches the periodic kernel.
+    alpha. As alpha approaches infinity, it approaches the quasi-periodic
+    kernel; as alpha approaches zero, it approaches the periodic kernel.
 
     There exists an optimal range for alpha where the RQP kernel often performs
     better than the quasi-periodic kernel.
@@ -658,7 +657,10 @@ class NewPeriodic(Kernel):
             np.ndarray: Kernel value computed.
         """
         return self.amp**2 * (
-            1 + 2 * sine(pi * abs(r) / self.p) ** 2 / (self.alpha * self.ell**2)  # NOQA
+            1
+            + 2
+            * sine(pi * abs(r) / self.p) ** 2
+            / (self.alpha * self.ell**2)  # NOQA
         ) ** (-self.alpha)
 
 
@@ -713,7 +715,9 @@ class QuasiNewPeriodic(Kernel):
         abs_r = abs(r)
         per_component = (
             1
-            + 2 * sine(pi * abs_r / self.p) ** 2 / (self.alpha * self.ell_p**2)  # NOQA
+            + 2
+            * sine(pi * abs_r / self.p) ** 2
+            / (self.alpha * self.ell_p**2)  # NOQA
         ) ** (-self.alpha)
         exp_component = exp(-0.5 * abs_r**2 / self.ell_e**2)
         return self.amp**2 * per_component * exp_component
@@ -762,7 +766,7 @@ class NewRQP(Kernel):
         self.ell_e: float = ell_e
         self.p: float = p
         self.ell_p: float = ell_p
-        self.params_number: int = 5
+        self.params_number: int = 6
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
         """
@@ -782,9 +786,20 @@ class NewRQP(Kernel):
         )
         alpha2_component = (
             1
-            + 2 * sine(pi * abs_r / self.p) ** 2 / (self.alpha2 * self.ell_p**2)  # NOQA
+            + 2
+            * sine(pi * abs_r / self.p) ** 2
+            / (self.alpha2 * self.ell_p**2)  # NOQA
         ) ** (-self.alpha2)
         return self.amp**2 * alpha1_component * alpha2_component
+
+
+def _harmonic_components(
+    time: np.ndarray, number_harmonics: int, period: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Map times to the finite Fourier feature space used by the kernel."""
+    harmonics = np.arange(1, number_harmonics + 1)
+    angles = 2 * pi * np.asarray(time)[..., None] * harmonics / period
+    return np.sum(cosine(angles), axis=-1), np.sum(sine(angles), axis=-1)
 
 
 class HarmonicPeriodic(Kernel):
@@ -828,37 +843,12 @@ class HarmonicPeriodic(Kernel):
         Returns:
             np.ndarray: Computed kernel values.
         """
-        first_sin = (
-            sine((self.n + 0.5) * 2 * pi * r / self.p)
-            / 2
-            * sine(pi * r / self.p)  # NOQA
-        )
-        second_sin = (
-            sine((self.n + 0.5) * 2 * pi * s / self.p)
-            / 2
-            * sine(pi * s / self.p)  # NOQA
-        )
-        sine_component = (first_sin - second_sin) ** 2
-
-        first_cot = 0.5 / np.tan(pi * r / self.p)
-        first_cos = (
-            cosine((self.n + 0.5) * 2 * pi * r / self.p)
-            / 2
-            * sine(pi * r / self.p)  # NOQA
-        )
-        second_cot = 0.5 / np.tan(pi * s / self.p)
-        second_cos = (
-            cosine((self.n + 0.5) * 2 * pi * s / self.p)
-            / 2
-            * sine(pi * s / self.p)  # NOQA
-        )
-        cot_cos_component = (
-            first_cot - first_cos - second_cot + second_cos
-        ) ** 2  # NOQA
-
-        return self.amp**2 * exp(
-            -0.5 * (sine_component + cot_cos_component) / self.ell**2
-        )
+        first_cos, first_sin = _harmonic_components(r, self.n, self.p)
+        second_cos, second_sin = _harmonic_components(s, self.n, self.p)
+        squared_distance = (first_cos - second_cos) ** 2 + (
+            first_sin - second_sin
+        ) ** 2
+        return self.amp**2 * exp(-0.5 * squared_distance / self.ell**2)
 
 
 class QuasiHarmonicPeriodic(Kernel):
@@ -907,37 +897,11 @@ class QuasiHarmonicPeriodic(Kernel):
         Returns:
             np.ndarray: Computed kernel values.
         """
-        first_sin = (
-            sine((self.n + 0.5) * 2 * pi * r / self.p)
-            / 2
-            * sine(pi * r / self.p)  # NOQA
-        )
-        second_sin = (
-            sine((self.n + 0.5) * 2 * pi * s / self.p)
-            / 2
-            * sine(pi * s / self.p)  # NOQA
-        )
-
-        sine_component = (first_sin - second_sin) ** 2
-
-        first_cot = 0.5 / np.tan(pi * r / self.p)
-        first_cos = (
-            cosine((self.n + 0.5) * 2 * pi * r / self.p)
-            / 2
-            * sine(pi * r / self.p)  # NOQA
-        )
-        second_cot = 0.5 / np.tan(pi * s / self.p)
-        second_cos = (
-            cosine((self.n + 0.5) * 2 * pi * s / self.p)
-            / 2
-            * sine(pi * s / self.p)  # NOQA
-        )
-        cot_cos_component = (
-            first_cot - first_cos - second_cot + second_cos
-        ) ** 2  # NOQA
-
-        hp_kernel = exp(
-            -0.5 * (sine_component + cot_cos_component) / self.ell_p**2
-        )  # NOQA
+        first_cos, first_sin = _harmonic_components(r, self.n, self.p)
+        second_cos, second_sin = _harmonic_components(s, self.n, self.p)
+        squared_distance = (first_cos - second_cos) ** 2 + (
+            first_sin - second_sin
+        ) ** 2
+        hp_kernel = exp(-0.5 * squared_distance / self.ell_p**2)
         se_kernel = exp(-0.5 * abs(r - s) ** 2 / self.ell_e**2)
         return self.amp**2 * hp_kernel * se_kernel

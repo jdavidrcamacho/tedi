@@ -98,12 +98,7 @@ def jd_to_date(julian_day: float) -> tuple[int, int, float]:
         julian_day (float): Julian Day.
 
     Returns:
-        tuple: A tuple containing:
-            year (int): Year as integer. Years preceding 1 A.D. should be 0 or
-                negative. For example, the year before 1 A.D. is 0, and
-                10 B.C. is year -9.
-            month (int): Month as integer, with January = 1, February = 2, etc.
-            day (float): Day as float, may include a fractional part.
+        tuple: The year, month, and possibly fractional day.
 
     Examples:
         Convert Julian Day 2446113.75 to year, month, and day:
@@ -189,18 +184,20 @@ def days_to_hmsm(fractional_days: float) -> tuple[int, int, int, int]:
         $ days_to_hmsm(0.1)
         (2, 24, 0, 0)
     """
-    if fractional_days >= 1:
-        raise ValueError("Input 'fractional_days' must be less than 1.")
+    if not 0 <= fractional_days < 1:
+        raise ValueError(
+            "Input 'fractional_days' must satisfy 0 <= value < 1."
+        )
 
-    total_hours = fractional_days * 24.0
-    fractional_hours, hour = modf(total_hours)
-    total_minutes = fractional_hours * 60.0
-    fractional_minutes, minute = modf(total_minutes)
-    total_seconds = fractional_minutes * 60.0
-    fractional_seconds, second = modf(total_seconds)
-    microsecond = round(fractional_seconds * 1.0e6)
-
-    return int(hour), int(minute), int(second), int(microsecond)
+    microseconds_per_day = 24 * 60 * 60 * 1_000_000
+    total_microseconds = min(
+        round(fractional_days * microseconds_per_day),
+        microseconds_per_day - 1,
+    )
+    hour, remainder = divmod(total_microseconds, 60 * 60 * 1_000_000)
+    minute, remainder = divmod(remainder, 60 * 1_000_000)
+    second, microsecond = divmod(remainder, 1_000_000)
+    return hour, minute, second, microsecond
 
 
 def datetime_to_jd(date: dt.datetime) -> float:

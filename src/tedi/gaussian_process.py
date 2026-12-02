@@ -4,10 +4,11 @@ from typing import Optional, Tuple, Union
 
 import numpy as np
 from scipy.linalg import LinAlgError, cho_factor, cho_solve  # type: ignore
+from scipy.special import logsumexp  # type: ignore
 from scipy.stats import multivariate_normal, norm  # type: ignore
 
 from . import kernels
-from .utils.kernels import Kernel, Product, Sum
+from .utils.kernels import Kernel, Product, Sum, rebuild_kernel
 from .utils.means import MeanModel
 
 
@@ -37,12 +38,55 @@ class CreateProcess:
         """Initialize kernel."""
         self.kernel = kernel
         self.mean = mean
-        self.time = time
-        self.y = y
+        self.time = np.asarray(time, dtype=float)
+        self.y = np.asarray(y, dtype=float)
+        if self.time.ndim != 1 or self.y.ndim != 1:
+            raise ValueError("time and y must be one-dimensional arrays")
+        if self.time.shape != self.y.shape:
+            raise ValueError("time and y must have the same shape")
         self.yerr = (
-            yerr if yerr is not None else 1e-12 * np.identity(self.time.size)
-        )  # NOQA
+            np.asarray(yerr, dtype=float)
+            if yerr is not None
+            else np.full(self.time.shape, 1e-12)
+        )
+        if self.yerr.ndim != 1 or self.yerr.shape != self.time.shape:
+            raise ValueError(
+                "yerr must be a one-dimensional array matching time"
+            )
+        if np.any(self.yerr < 0):
+            raise ValueError("yerr values must be non-negative")
         self.yerr2 = self.yerr**2
+
+    def _evaluate_kernel(
+        self,
+        kernel: Kernel,
+        r: np.ndarray,
+        s: np.ndarray,
+        include_white_noise: bool = True,
+    ) -> np.ndarray:
+        """Evaluate stationary, harmonic, and nested composite kernels."""
+        if isinstance(kernel, Sum):
+            values = [
+                self._evaluate_kernel(k, r, s, include_white_noise)
+                for k in kernel.base_kernels
+            ]
+            return np.sum(values, axis=0)
+        if isinstance(kernel, Product):
+            values = [
+                self._evaluate_kernel(k, r, s, include_white_noise)
+                for k in kernel.base_kernels
+            ]
+            return np.prod(values, axis=0)
+        if isinstance(kernel, kernels.WhiteNoise):
+            shape = np.broadcast_shapes(r.shape, s.shape)
+            if not include_white_noise:
+                return np.zeros(shape)
+            return kernel.wn**2 * np.eye(shape[0], shape[1])
+        if isinstance(
+            kernel, (kernels.HarmonicPeriodic, kernels.QuasiHarmonicPeriodic)
+        ):
+            return kernel(r, s)
+        return kernel(r - s)
 
     def _kernel_parameters(self) -> np.ndarray:
         """
@@ -68,26 +112,9 @@ class CreateProcess:
         Returns:
             np.ndarray: The covariance matrix.
         """
-        if isinstance(kernel, Sum):
-            if isinstance(
-                kernel.base_kernels[0],
-                (kernels.HarmonicPeriodic, kernels.QuasiHarmonicPeriodic),
-            ):
-                r = time[:, None]
-                s = time[None, :]
-                k1 = kernel.base_kernels[0](r, s)
-                r = time[:, None] - time[None, :]
-                return k1 + kernel.base_kernels[1](r)
-
-        if isinstance(
-            kernel, (kernels.HarmonicPeriodic, kernels.QuasiHarmonicPeriodic)
-        ):
-            r = time[:, None]
-            s = time[None, :]
-            return kernel(r, s)
-
-        r = time[:, None] - time[None, :]
-        return kernel(r)
+        r = time[:, None]
+        s = time[None, :]
+        return self._evaluate_kernel(kernel, r, s)
 
     def _compute_predictive_kernel_matrix(
         self,
@@ -104,21 +131,9 @@ class CreateProcess:
         Returns:
             np.ndarray: The predictive kernel matrix.
         """
-        if isinstance(kernel, Sum):
-            if isinstance(kernel.base_kernels[1], kernels.WhiteNoise):
-                kernel = kernel.base_kernels[0]
-        if isinstance(
-            kernel,
-            (
-                kernels.HarmonicPeriodic,
-                kernels.QuasiHarmonicPeriodic,
-            ),
-        ):
-            r = time[:, None]
-            s = self.time[None, :]
-            return kernel(r, s)
-        r = time[:, None] - self.time[None, :]
-        return kernel(r)
+        r = time[:, None]
+        s = self.time[None, :]
+        return self._evaluate_kernel(kernel, r, s, include_white_noise=False)
 
     def _compute_mean_function(
         self,
@@ -154,21 +169,7 @@ class CreateProcess:
             new_params (list): The new hyperparameters for the kernel.
 
         """
-        if isinstance(self.kernel, Sum):
-            k1_params = new_params[: len(self.kernel.base_kernels[0].pars)]  # NOQA
-            k2_params = new_params[len(self.kernel.base_kernels[0].pars) :]  # NOQA
-            new_k1 = type(self.kernel.base_kernels[0])(*k1_params)
-            new_k2 = type(self.kernel.base_kernels[1])(*k2_params)
-            k = new_k1 + new_k2
-        elif isinstance(self.kernel, Product):
-            k1_params = new_params[: len(self.kernel.base_kernels[0].pars)]
-            k2_params = new_params[len(self.kernel.base_kernels[0].pars) :]  # NOQA
-            new_k1 = type(self.kernel.base_kernels[0])(*k1_params)
-            new_k2 = type(self.kernel.base_kernels[1])(*k2_params)
-            k = new_k1 * new_k2  # type: ignore
-        else:
-            k = type(self.kernel)(*new_params)  # type: ignore
-        self.kernel = k
+        self.kernel = rebuild_kernel(self.kernel, new_params)
 
     def compute_covariance_matrix(
         self,
@@ -192,9 +193,13 @@ class CreateProcess:
         Returns:
             np.ndarray: The covariance matrix.
         """
-        covariance_matrix: np.ndarray = np.zeros((time.size, time.size))
-        kernel_matrix = self._compute_kernel_matrix(kernel, self.time)
-        diag_matrix = self.yerr2 * np.identity(self.time.size)
+        time = np.asarray(time, dtype=float)
+        if time.ndim != 1 or time.shape != self.time.shape:
+            raise ValueError(
+                "time must be one-dimensional and match observations"
+            )
+        kernel_matrix = self._compute_kernel_matrix(kernel, time)
+        diag_matrix = np.diag(self.yerr2)
         covariance_matrix = kernel_matrix + diag_matrix
         if add_nugget:
             nugget_value = 0.01
@@ -253,18 +258,20 @@ class CreateProcess:
                 check_finite=False,  # NOQA
             )
             if return_separated:
-                log_likelihood = [
+                log_likelihood = (
                     -0.5
                     * np.dot(
                         residuals.T, cho_solve(cholesky_factor, residuals)
                     ),  # NOQA
                     -np.sum(np.log(np.diag(cholesky_factor[0]))),
                     -0.5 * residuals.size * np.log(2 * np.pi),
-                ]
+                )
             else:
                 log_likelihood = (
                     -0.5
-                    * np.dot(residuals.T, cho_solve(cholesky_factor, residuals))  # NOQA
+                    * np.dot(
+                        residuals.T, cho_solve(cholesky_factor, residuals)
+                    )  # NOQA
                     - np.sum(np.log(np.diag(cholesky_factor[0])))
                     - 0.5 * residuals.size * np.log(2 * np.pi)
                 )
@@ -298,25 +305,30 @@ class CreateProcess:
         Returns:
             float: The log of the estimated marginal likelihood.
         """
+        if num_samples <= 0:
+            raise ValueError("num_samples must be positive")
         with open(output_file, "a") as f:
             sample_mean = self._compute_mean_function(mean, self.time)
             sample_error = np.sqrt(
                 (jitter if jitter else 0.0) ** 2 + self.yerr2
             )  # NOQA
-            log_likelihood_sum = 0
+            sample_log_likelihoods = []
             for n in range(num_samples):
                 sample = self.sample(kernel, self.time) + sample_mean
-                norm_pdf = norm(loc=sample, scale=sample_error).pdf(self.y)
-                log_likelihood_sum += norm_pdf.prod()
+                log_likelihood = np.sum(
+                    norm(loc=sample, scale=sample_error).logpdf(self.y)
+                )
+                sample_log_likelihoods.append(log_likelihood)
                 if (n + 1) % 500 == 0:
-                    sigma_n = np.std(norm_pdf)
+                    estimate = logsumexp(sample_log_likelihoods) - np.log(
+                        n + 1
+                    )
                     print(
                         n + 1,
-                        np.log(log_likelihood_sum / (n + 1)),
-                        sigma_n / np.sqrt(n + 1),
+                        estimate,
                         file=f,
                     )
-        return np.log(log_likelihood_sum / num_samples)
+        return float(logsumexp(sample_log_likelihoods) - np.log(num_samples))
 
     def sample(
         self,
@@ -347,11 +359,7 @@ class CreateProcess:
         covariance_matrix = self._compute_kernel_matrix(kernel, time)
         if add_nugget:
             nugget_value = 0.01
-            covariance_matrix = (
-                1 - nugget_value
-            ) * covariance_matrix + nugget_value * np.diag(
-                np.diag(covariance_matrix)
-            )  # NOQA
+            covariance_matrix += nugget_value * np.identity(time.size)
         return multivariate_normal(
             sample_mean, covariance_matrix, allow_singular=True
         ).rvs()
@@ -407,27 +415,29 @@ class CreateProcess:
         mean = mean if mean else self.mean
         time = time if time is not None else self.time
         residuals = self.y - mean(self.time) if mean else self.y  # NOQA
-        covariance_matrix = self._compute_kernel_matrix(
-            kernel, self.time
-        ) + np.diag(  # NOQA
-            self.yerr2
-        )
+        covariance_matrix = self.compute_covariance_matrix(kernel, self.time)
         cholesky_factor = cho_factor(covariance_matrix)
         solution = cho_solve(cholesky_factor, residuals)
-        predictive_kernel = self._compute_predictive_kernel_matrix(kernel, time)  # NOQA
-        predictive_cov_matrix = self._compute_kernel_matrix(kernel, time)
+        predictive_kernel = self._compute_predictive_kernel_matrix(
+            kernel, time
+        )  # NOQA
+        predictive_cov_matrix = self._evaluate_kernel(
+            kernel,
+            time[:, None],
+            time[None, :],
+            include_white_noise=False,
+        )
         mean_prediction = np.dot(
             predictive_kernel, solution
         ) + self._compute_mean_function(mean, time)
-        kstarT_k_kstar = [
-            np.dot(
-                predictive_kernel,
-                cho_solve(cholesky_factor, predictive_kernel[i, :]),  # NOQA
-            )
-            for i in range(time.size)
-        ]
-        covariance_prediction = predictive_cov_matrix - np.array(kstarT_k_kstar)  # NOQA
-        variance_prediction = np.diag(covariance_prediction)
+        covariance_prediction = predictive_cov_matrix - np.dot(
+            predictive_kernel,
+            cho_solve(cholesky_factor, predictive_kernel.T),
+        )
+        covariance_prediction = 0.5 * (
+            covariance_prediction + covariance_prediction.T
+        )
+        variance_prediction = np.clip(np.diag(covariance_prediction), 0, None)
         std_deviation = np.sqrt(variance_prediction)
 
         return mean_prediction, std_deviation, covariance_prediction, time

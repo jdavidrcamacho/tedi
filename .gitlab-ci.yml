@@ -1,0 +1,105 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - lint
+  - test
+  - build
+  - deploy
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  POETRY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/poetry"
+  POETRY_VIRTUALENVS_IN_PROJECT: "true"
+  POETRY_VERSION: "2.4.1"
+  PYTHONWARNINGS: "error::RuntimeWarning"
+
+default:
+  image: python:3.12-slim
+  cache:
+    key:
+      files:
+        - poetry.lock
+      prefix: "$CI_JOB_NAME-$PYTHON_VERSION"
+    paths:
+      - .cache/pip
+      - .cache/poetry
+      - .venv
+  before_script:
+    - python -m pip install --upgrade pip
+    - python -m pip install "poetry==$POETRY_VERSION"
+    - poetry install --no-interaction
+
+lint:
+  stage: lint
+  script:
+    - find examples src tests docs -name '*.py' -exec poetry run black --check {} \;
+    - poetry run isort --check-only --profile black examples src tests docs
+    - poetry run flake8 --extend-ignore=E203 examples src tests docs
+    - poetry run mypy src/tedi
+    - poetry run pydocstyle src/tedi
+
+test:
+  stage: test
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.11", "3.12", "3.13", "3.14"]
+  image: "python:$PYTHON_VERSION-slim"
+  script:
+    - poetry run pytest --cov=src/tedi --cov-report=term --cov-report=xml:coverage.xml --junitxml=report.xml
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+examples:
+  stage: test
+  variables:
+    MPLBACKEND: Agg
+  before_script:
+    - python -m pip install --upgrade pip
+    - python -m pip install "poetry==$POETRY_VERSION"
+    - poetry install --no-interaction --all-extras
+  script:
+    - examples/run_examples.sh
+
+build-package:
+  stage: build
+  script:
+    - poetry build
+    - poetry run twine check dist/*
+  artifacts:
+    paths:
+      - dist/
+
+pages:
+  stage: deploy
+  pages: true
+  script:
+    - poetry run sphinx-build -W --keep-going -b html docs public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+publish-pypi:
+  stage: deploy
+  needs:
+    - build-package
+  before_script:
+    - python -m pip install --upgrade pip
+    - python -m pip install "poetry==$POETRY_VERSION"
+  script:
+    - poetry config pypi-token.pypi "$PYPI_TOKEN"
+    - poetry publish
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual

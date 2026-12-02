@@ -5,6 +5,48 @@ from typing import Optional, Tuple
 import numpy as np
 
 
+def _keplerian_rv(
+    t: np.ndarray,
+    period: float,
+    semi_amplitude: float,
+    eccentricity: float,
+    longitude: float,
+    phase: float,
+    offset: float,
+) -> np.ndarray:
+    """Evaluate a radial-velocity Keplerian using Newton's method."""
+    if period <= 0:
+        raise ValueError("The orbital period must be positive")
+    if not 0 <= eccentricity < 1:
+        raise ValueError("Eccentricity must satisfy 0 <= ecc < 1")
+
+    mean_anomaly = 2 * np.pi * np.asarray(t, dtype=float) / period + phase
+    reduced_anomaly = np.remainder(mean_anomaly, 2 * np.pi)
+    eccentric_anomaly = np.where(
+        eccentricity < 0.8, reduced_anomaly, np.pi
+    ).astype(float)
+    for _ in range(100):
+        residual = (
+            eccentric_anomaly
+            - eccentricity * np.sin(eccentric_anomaly)
+            - reduced_anomaly
+        )
+        correction = residual / (1 - eccentricity * np.cos(eccentric_anomaly))
+        eccentric_anomaly -= correction
+        if np.all(np.abs(correction) < 1e-12):
+            break
+    else:
+        raise RuntimeError("Kepler's equation failed to converge")
+
+    true_anomaly = 2 * np.arctan2(
+        np.sqrt(1 + eccentricity) * np.sin(eccentric_anomaly / 2),
+        np.sqrt(1 - eccentricity) * np.cos(eccentric_anomaly / 2),
+    )
+    return offset + semi_amplitude * (
+        eccentricity * np.cos(longitude) + np.cos(longitude + true_anomaly)
+    )
+
+
 def semi_amplitude(
     period: float, m_planet: float, m_star: float, ecc: float
 ) -> float:  # NOQA
@@ -88,35 +130,11 @@ def keplerian(
     """
     if t is None:
         raise ValueError("Time is None")
-
-    # Mean anomaly
-    if phi is None:
-        mean_anom = [2 * np.pi * (x1 - tt) / p for x1 in t]
-    else:
-        tt = t[0] - (p * phi) / (2.0 * np.pi)
-        mean_anom = [2 * np.pi * (x1 - tt) / p for x1 in t]
-
-    # Eccentric anomaly: E0=M + e*sin(M) + 0.5*(e**2)*sin(2*M)
-    e0 = [
-        x + ecc * np.sin(x) + 0.5 * (ecc**2) * np.sin(2 * x) for x in mean_anom
-    ]  # NOQA
-
-    # Mean anomaly: M0=E0 - e*sin(E0)
-    m0 = [x - ecc * np.sin(x) for x in e0]
-    i = 0
-    while i < 1000:
-        calc_aux = [x - y for x, y in zip(mean_anom, m0)]
-        e1 = [x + y / (1 - ecc * np.cos(x)) for x, y in zip(e0, calc_aux)]
-        m1 = [x - ecc * np.sin(x) for x in e0]
-        e0, m0 = e1, m1
-        i += 1
-
-    nu = [
-        2 * np.arctan(np.sqrt((1 + ecc) / (1 - ecc)) * np.tan(x / 2))
-        for x in e0  # NOQA
-    ]
-    rv = np.array([gamma + k * (ecc * np.cos(w) + np.cos(w + x)) for x in nu])
-    return t, rv
+    if p <= 0:
+        raise ValueError("The orbital period must be positive")
+    time = np.asarray(t, dtype=float)
+    phase = -2 * np.pi * tt / p if phi is None else phi
+    return time, _keplerian_rv(time, p, k, ecc, w, phase, gamma)
 
 
 def phase_folding(

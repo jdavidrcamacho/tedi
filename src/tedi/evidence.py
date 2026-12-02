@@ -18,7 +18,7 @@ def compute_perrakis_estimate(
     lnpriorargs: Tuple = (),
     densityestimation: str = "kde",
     errorestimation: bool = False,
-    **kwargs
+    **kwargs,
 ) -> Union[float, Tuple[float, float]]:
     """
     Compute the Perrakis estimate of the Bayesian evidence.
@@ -73,37 +73,37 @@ def compute_perrakis_estimate(
     print("Computing lnprior and likelihood in marginal sample")
     log_prior = lnpriorfunc(marginal_sample, *lnpriorargs)
     log_likelihood = lnlikefunc(marginal_sample, *lnlikeargs)
-    print("Masking values with zero likelihood")
-    cond = log_likelihood != 0
+    print("Masking non-finite values and invalid marginal densities")
+    cond = (
+        np.isfinite(log_likelihood)
+        & np.isfinite(log_prior)
+        & np.isfinite(prod_marginal_densities)
+        & (prod_marginal_densities > 0)
+    )
     log_summands = (
         log_likelihood[cond]
         + log_prior[cond]
         - np.log(prod_marginal_densities[cond])  # NOQA
     )
+    if not np.any(cond):
+        raise ValueError("No finite samples with positive marginal density")
     perr = log_sum(log_summands) - log(len(log_summands))
     # error estimation
-    K = 10
     if errorestimation:
-        batchSize = initial_sample.shape[0] // K
+        number_batches = min(10, len(initial_sample))
         meanErr = [
             _perrakis_error(
-                initial_sample[0:batchSize, :],
+                batch,
                 lnlikefunc,
                 lnpriorfunc,
-                nsamples=nsamples,
+                nsamples=min(nsamples, len(batch)),
                 densityestimation=densityestimation,
+                lnlikeargs=lnlikeargs,
+                lnpriorargs=lnpriorargs,
+                **kwargs,
             )
+            for batch in np.array_split(initial_sample, number_batches)
         ]
-        for i in range(K):
-            meanErr.append(
-                _perrakis_error(
-                    initial_sample[i * batchSize : (i + 1) * batchSize, :],  # NOQA
-                    lnlikefunc,
-                    lnpriorfunc,
-                    nsamples=nsamples,
-                    densityestimation=densityestimation,
-                )
-            )
         stdErr = np.std(meanErr)
         return perr, float(stdErr)
     return perr
@@ -116,6 +116,9 @@ def _perrakis_error(
     nsamples: int = 1000,
     densityestimation: str = "histogram",
     errorestimation: bool = False,
+    lnlikeargs: Tuple = (),
+    lnpriorargs: Tuple = (),
+    **kwargs,
 ) -> Union[float, Tuple[float, float]]:
     """
     Estimate the error of the Perrakis method.
@@ -146,6 +149,9 @@ def _perrakis_error(
         nsamples=nsamples,
         densityestimation=densityestimation,
         errorestimation=errorestimation,
+        lnlikeargs=lnlikeargs,
+        lnpriorargs=lnpriorargs,
+        **kwargs,
     )
 
 
@@ -201,6 +207,8 @@ def make_marginal_samples(
     """
     if nsamples is None:
         nsamples = len(joint_samples)
+    if nsamples <= 0:
+        raise ValueError("nsamples must be positive")
     if nsamples > len(joint_samples):
         nsamples = len(joint_samples)
     marginal_samples = joint_samples[-nsamples:, :].copy()

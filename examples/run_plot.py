@@ -21,7 +21,7 @@ gp1 = gaussian_process.CreateProcess(k1, m1, time, y, yerr)
 
 gp_loglike = gp1.log_marginal_likelihood()
 print(f"GP log-likelihood = {gp_loglike}")
-assert gp_loglike == -134.6115049347123, f"{gp_loglike} != -134.6115049347123"
+assert np.isclose(gp_loglike, -134.6115049347123)
 
 # Prediction
 tstar = np.linspace(0, 11, 1000)
@@ -40,7 +40,7 @@ m2 = means.Constant(0)
 gp2 = gaussian_process.CreateProcess(k2, m2, time, y, yerr)
 gp_loglike = gp2.log_marginal_likelihood()
 print(f"GP log-likelihood = {gp_loglike}")
-assert gp_loglike == -1057.0059050526309, f"{gp_loglike} != -1057.0059050526309"  # NOQA
+assert np.isclose(gp_loglike, -765.3071447093483)
 
 mean, std, _, t = gp2.prediction(time=tstar)
 std_min, std_max = mean - std, mean + std

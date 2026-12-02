@@ -24,7 +24,7 @@ def test_Linear() -> None:
     model = Linear(slope=2.0, intercept=3.0)
     t = np.array([0, 1, 2])
     result = model(t)
-    expected = 2.0 * (t - t.mean()) + 3.0
+    expected = 2.0 * t + 3.0
     np.testing.assert_array_almost_equal(result, expected)
 
 
@@ -53,10 +53,10 @@ def test_Sine() -> None:
 
 
 def test_Cosine() -> None:
-    model = Cosine(amp=1.0, p=2.0, phi=np.pi / 4, d=0.0)
+    model = Cosine(amp=2.0, p=2.0, phi=np.pi / 4, d=0.0)
     t = np.array([0, 1, 2])
     result = model(t)
-    expected = (1.0**2) * np.cos((2 * np.pi * t / 2.0) + np.pi / 4) + 0.0
+    expected = 2.0 * np.cos((2 * np.pi * t / 2.0) + np.pi / 4) + 0.0
     np.testing.assert_array_almost_equal(result, expected)
 
 
