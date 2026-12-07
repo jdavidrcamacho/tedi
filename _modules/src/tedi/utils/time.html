@@ -71,13 +71,13 @@
            <div itemprop="articleBody">
              
   <h1>Source code for src.tedi.utils.time</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Functions for converting dates to/from JD and MJD.</span>
+<span></span><span class="sd">"""Functions for converting dates to/from JD and MJD.</span>
 
 <span class="sd">Note: Python datetime module assumes an infinitely valid Gregorian calendar.</span>
 <span class="sd">      The Gregorian calendar took effect after 10-15-1582 and the dates 10-05</span>
 <span class="sd">      through 10-14-1582 never occurred. Python datetime objects will produce</span>
 <span class="sd">      incorrect time deltas if one date is from before 10-15-1582.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">modf</span><span class="p">,</span> <span class="n">trunc</span>
@@ -86,14 +86,14 @@
 <div class="viewcode-block" id="mjd_to_jd">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.mjd_to_jd">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">mjd_to_jd</span><span class="p">(</span><span class="n">modified_julian_day</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert Modified Julian Day (MJD) to Julian Day (JD).</span>
+<span class="w">    </span><span class="sd">"""Convert Modified Julian Day (MJD) to Julian Day (JD).</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        modified_julian_day (float): Modified Julian Day.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        float: Julian Day.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">modified_julian_day</span> <span class="o">+</span> <span class="mf">2400000.5</span></div>
 
 
@@ -101,14 +101,14 @@
 <div class="viewcode-block" id="jd_to_mjd">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.jd_to_mjd">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">jd_to_mjd</span><span class="p">(</span><span class="n">julian_day</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert Julian Day (JD) to Modified Julian Day (MJD).</span>
+<span class="w">    </span><span class="sd">"""Convert Julian Day (JD) to Modified Julian Day (MJD).</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        julian_day (float): Julian Day.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        float: Modified Julian Day.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">julian_day</span> <span class="o">-</span> <span class="mf">2400000.5</span></div>
 
 
@@ -116,10 +116,10 @@
 <div class="viewcode-block" id="date_to_jd">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.date_to_jd">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">date_to_jd</span><span class="p">(</span><span class="n">year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">day</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert a date to Julian Day (JD).</span>
+<span class="w">    </span><span class="sd">"""Convert a date to Julian Day (JD).</span>
 
-<span class="sd">    The algorithm is derived from &#39;Practical Astronomy with your Calculator</span>
-<span class="sd">    or Spreadsheet&#39;, 4th ed., Duffet-Smith and Zwart, 2011.</span>
+<span class="sd">    The algorithm is derived from 'Practical Astronomy with your Calculator</span>
+<span class="sd">    or Spreadsheet', 4th ed., Duffet-Smith and Zwart, 2011.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        year (int): Year as integer. Years preceding 1 A.D. should be 0 or</span>
@@ -136,7 +136,7 @@
 
 <span class="sd">        $ date_to_jd(1985, 2, 17.25)</span>
 <span class="sd">        2446113.75</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">month</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">month</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
         <span class="n">adjusted_year</span> <span class="o">=</span> <span class="n">year</span> <span class="o">-</span> <span class="mi">1</span>
         <span class="n">adjusted_month</span> <span class="o">=</span> <span class="n">month</span> <span class="o">+</span> <span class="mi">12</span>
@@ -173,10 +173,10 @@
 <div class="viewcode-block" id="jd_to_date">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.jd_to_date">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">jd_to_date</span><span class="p">(</span><span class="n">julian_day</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert Julian Day (JD) to a date.</span>
+<span class="w">    </span><span class="sd">"""Convert Julian Day (JD) to a date.</span>
 
-<span class="sd">    The algorithm is derived from &#39;Practical Astronomy with your Calculator</span>
-<span class="sd">    or Spreadsheet&#39;, 4th ed., Duffett-Smith and Zwart, 2011.</span>
+<span class="sd">    The algorithm is derived from 'Practical Astronomy with your Calculator</span>
+<span class="sd">    or Spreadsheet', 4th ed., Duffett-Smith and Zwart, 2011.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        julian_day (float): Julian Day.</span>
@@ -189,7 +189,7 @@
 
 <span class="sd">        $ jd_to_date(2446113.75)</span>
 <span class="sd">        (1985, 2, 17.25)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">julian_day</span> <span class="o">+=</span> <span class="mf">0.5</span>
     <span class="n">fractional_day</span><span class="p">,</span> <span class="n">integer_day</span> <span class="o">=</span> <span class="n">modf</span><span class="p">(</span><span class="n">julian_day</span><span class="p">)</span>
     <span class="n">integer_day</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">integer_day</span><span class="p">)</span>
@@ -228,7 +228,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">hmsm_to_days</span><span class="p">(</span>
     <span class="n">hour</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">minute</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">second</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">microsecond</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert hours, minutes, seconds, and microseconds to fractional days.</span>
+<span class="w">    </span><span class="sd">"""Convert hours, minutes, seconds, and microseconds to fractional days.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        hour (int, optional): Hour. Defaults to 0.</span>
@@ -242,7 +242,7 @@
 <span class="sd">    Examples:</span>
 <span class="sd">        $ hmsm_to_days(hour=6)</span>
 <span class="sd">        0.25</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">total_seconds</span> <span class="o">=</span> <span class="n">second</span> <span class="o">+</span> <span class="p">(</span><span class="n">microsecond</span> <span class="o">/</span> <span class="mf">1.0e6</span><span class="p">)</span>
     <span class="n">total_minutes</span> <span class="o">=</span> <span class="n">minute</span> <span class="o">+</span> <span class="p">(</span><span class="n">total_seconds</span> <span class="o">/</span> <span class="mf">60.0</span><span class="p">)</span>
     <span class="n">total_hours</span> <span class="o">=</span> <span class="n">hour</span> <span class="o">+</span> <span class="p">(</span><span class="n">total_minutes</span> <span class="o">/</span> <span class="mf">60.0</span><span class="p">)</span>
@@ -253,7 +253,7 @@
 <div class="viewcode-block" id="days_to_hmsm">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.days_to_hmsm">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">days_to_hmsm</span><span class="p">(</span><span class="n">fractional_days</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert fractional days to hours, minutes, seconds, and microseconds.</span>
+<span class="w">    </span><span class="sd">"""Convert fractional days to hours, minutes, seconds, and microseconds.</span>
 
 <span class="sd">    Precision beyond microseconds is rounded to the nearest microsecond.</span>
 
@@ -273,10 +273,10 @@
 <span class="sd">    Examples:</span>
 <span class="sd">        $ days_to_hmsm(0.1)</span>
 <span class="sd">        (2, 24, 0, 0)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">fractional_days</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">&quot;Input &#39;fractional_days&#39; must satisfy 0 &lt;= value &lt; 1.&quot;</span>
+            <span class="s2">"Input 'fractional_days' must satisfy 0 &lt;= value &lt; 1."</span>
         <span class="p">)</span>
 
     <span class="n">microseconds_per_day</span> <span class="o">=</span> <span class="mi">24</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">1_000_000</span>
@@ -294,7 +294,7 @@
 <div class="viewcode-block" id="datetime_to_jd">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.datetime_to_jd">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">datetime_to_jd</span><span class="p">(</span><span class="n">date</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert a `datetime.datetime` object to Julian Day (JD).</span>
+<span class="w">    </span><span class="sd">"""Convert a `datetime.datetime` object to Julian Day (JD).</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        date (datetime.datetime): `datetime.datetime` instance.</span>
@@ -308,7 +308,7 @@
 <span class="sd">        datetime.datetime(1985, 2, 17, 6, 0)</span>
 <span class="sd">        $ datetime_to_jd(d)</span>
 <span class="sd">        2446113.75</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">fractional_day</span> <span class="o">=</span> <span class="n">date</span><span class="o">.</span><span class="n">day</span> <span class="o">+</span> <span class="n">hmsm_to_days</span><span class="p">(</span>
         <span class="n">date</span><span class="o">.</span><span class="n">hour</span><span class="p">,</span> <span class="n">date</span><span class="o">.</span><span class="n">minute</span><span class="p">,</span> <span class="n">date</span><span class="o">.</span><span class="n">second</span><span class="p">,</span> <span class="n">date</span><span class="o">.</span><span class="n">microsecond</span>
     <span class="p">)</span>
@@ -320,7 +320,7 @@
 <div class="viewcode-block" id="jd_to_datetime">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.jd_to_datetime">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">jd_to_datetime</span><span class="p">(</span><span class="n">julian_day</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert Julian Day (JD) to `datetime.datetime` object.</span>
+<span class="w">    </span><span class="sd">"""Convert Julian Day (JD) to `datetime.datetime` object.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        julian_day (float): Julian Day.</span>
@@ -331,7 +331,7 @@
 <span class="sd">    Examples:</span>
 <span class="sd">        $ jd_to_datetime(2446113.75)</span>
 <span class="sd">        datetime.datetime(1985, 2, 17, 6, 0)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">,</span> <span class="n">day</span> <span class="o">=</span> <span class="n">jd_to_date</span><span class="p">(</span><span class="n">julian_day</span><span class="p">)</span>
     <span class="n">fractional_days</span><span class="p">,</span> <span class="n">day</span> <span class="o">=</span> <span class="n">modf</span><span class="p">(</span><span class="n">day</span><span class="p">)</span>
     <span class="n">day</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">day</span><span class="p">)</span>
@@ -344,7 +344,7 @@
 <div class="viewcode-block" id="timedelta_to_days">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.time.timedelta_to_days">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">timedelta_to_days</span><span class="p">(</span><span class="n">time_delta</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert `datetime.timedelta` object to a total number of days.</span>
+<span class="w">    </span><span class="sd">"""Convert `datetime.timedelta` object to a total number of days.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        time_delta (datetime.timedelta): `datetime.timedelta` instance.</span>
@@ -358,7 +358,7 @@
 <span class="sd">        datetime.timedelta(4, 43200)</span>
 <span class="sd">        $ timedelta_to_days(td)</span>
 <span class="sd">        4.5</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">seconds</span> <span class="o">=</span> <span class="mf">24.0</span> <span class="o">*</span> <span class="mf">3600.0</span>
     <span class="n">total_days</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">time_delta</span><span class="o">.</span><span class="n">days</span>

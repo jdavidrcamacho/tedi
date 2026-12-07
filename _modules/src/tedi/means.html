@@ -71,7 +71,7 @@
            <div itemprop="articleBody">
              
   <h1>Source code for src.tedi.means</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Mean functions for Gaussian or Student-t processes regression.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Mean functions for Gaussian or Student-t processes regression."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -80,41 +80,41 @@
 
 <span class="n">pi</span><span class="p">,</span> <span class="n">exp</span><span class="p">,</span> <span class="n">sine</span><span class="p">,</span> <span class="n">cosine</span><span class="p">,</span> <span class="n">sqrt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span>
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Constant&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Linear&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Parabola&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Cubic&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Sine&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Cosine&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Keplerian&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;UdHO&quot;</span><span class="p">,</span>
+    <span class="s2">"Constant"</span><span class="p">,</span>
+    <span class="s2">"Linear"</span><span class="p">,</span>
+    <span class="s2">"Parabola"</span><span class="p">,</span>
+    <span class="s2">"Cubic"</span><span class="p">,</span>
+    <span class="s2">"Sine"</span><span class="p">,</span>
+    <span class="s2">"Cosine"</span><span class="p">,</span>
+    <span class="s2">"Keplerian"</span><span class="p">,</span>
+    <span class="s2">"UdHO"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <div class="viewcode-block" id="Constant">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Constant">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Constant</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Constant offset mean function.</span>
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        _parsize (int): The number of parameters in the mean model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">1</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize the constant mean function with a given offset.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            c (float): The constant offset value.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Constant</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluatenstant mean function at the given input.</span>
 
 <span class="sd">        Args:</span>
@@ -122,7 +122,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: An array with the constant value.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span></div>
 
 
@@ -130,7 +130,7 @@
 <div class="viewcode-block" id="Linear">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Linear">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Linear</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Linear mean function.</span>
 
 <span class="sd">    This class models a mean function of the form:</span>
@@ -138,23 +138,23 @@
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        _parsize (int): The number of parameters in the mean model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">2</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">slope</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">intercept</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize the linear mean function with a given slope and intercept.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            slope (float): The slope of the linear function.</span>
 <span class="sd">            intercept (float): The intercept of the linear function.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Linear</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">slope</span><span class="p">,</span> <span class="n">intercept</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate the linear mean function at the given input.</span>
 
 <span class="sd">        Args:</span>
@@ -162,7 +162,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: An array with the linear mean values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">t</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span></div>
 
 
@@ -170,7 +170,7 @@
 <div class="viewcode-block" id="Parabola">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Parabola">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Parabola</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Second degree polynomial mean function.</span>
 
 <span class="sd">    This class models a mean function of the form:</span>
@@ -178,24 +178,24 @@
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        _parsize (int): The number of parameters in the mean model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">3</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">quad</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">slope</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">intercept</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initializee parabolic mean function.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            quad (float): The coefficient of the quadratic term.</span>
 <span class="sd">            slope (float): The coefficient of the linear term.</span>
 <span class="sd">            intercept (float): The intercept of the polynomial.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Parabola</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">quad</span><span class="p">,</span> <span class="n">slope</span><span class="p">,</span> <span class="n">intercept</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate the parabolic mean function at the given input.</span>
 
 <span class="sd">        Args:</span>
@@ -203,7 +203,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: An array with the parabolic mean values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span></div>
 
 
@@ -211,7 +211,7 @@
 <div class="viewcode-block" id="Cubic">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Cubic">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Cubic</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Third degree polynomial mean function.</span>
 
 <span class="sd">    This class models a mean function of the form:</span>
@@ -219,14 +219,14 @@
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        _parsize (int): The number of parameters in the mean model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">4</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">cub</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">quad</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">slope</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">intercept</span><span class="p">:</span> <span class="nb">float</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># NOQA</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize the cubic mean function.</span>
 
 <span class="sd">        Args:</span>
@@ -234,12 +234,12 @@
 <span class="sd">            quad (float): The coefficient of the quadratic term.</span>
 <span class="sd">            slope (float): The coefficient of the linear term.</span>
 <span class="sd">            intercept (float): The intercept of the polynomial.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Cubic</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">cub</span><span class="p">,</span> <span class="n">quad</span><span class="p">,</span> <span class="n">slope</span><span class="p">,</span> <span class="n">intercept</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate the cubic mean function at the given input.</span>
 
 <span class="sd">        Args:</span>
@@ -247,7 +247,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: An array with the cubic mean values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">polyval</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span></div>
 
 
@@ -255,7 +255,7 @@
 <div class="viewcode-block" id="Sine">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Sine">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Sine</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Sinusoidal mean function.</span>
 
 <span class="sd">    This class models a mean function of the form:</span>
@@ -263,12 +263,12 @@
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        _parsize (int): The number of parameters in the mean model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">4</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">amp</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">phi</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">d</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initializehe sinusoidal mean function.</span>
 
 <span class="sd">        Args:</span>
@@ -276,12 +276,12 @@
 <span class="sd">            p (float): The period of the sine wave.</span>
 <span class="sd">            phi (float): The phase shift of the sine wave.</span>
 <span class="sd">            d (float): The displacement of the sine wave.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Sine</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">amp</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate the sinusoidal mean function at the given input.</span>
 
 <span class="sd">        Args:</span>
@@ -289,7 +289,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: An array with the sinusoidal mean values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
             <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">((</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">t</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>  <span class="c1"># NOQA</span>
@@ -301,7 +301,7 @@
 <div class="viewcode-block" id="Cosine">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Cosine">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Cosine</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Cosine mean function.</span>
 
 <span class="sd">    This class models a mean function of the form:</span>
@@ -309,12 +309,12 @@
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        _parsize (int): The number of parameters in the mean model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">4</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">amp</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">phi</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">d</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize the cosine mean function.</span>
 
 <span class="sd">        Args:</span>
@@ -322,12 +322,12 @@
 <span class="sd">            p (float): The period of the cosine wave.</span>
 <span class="sd">            phi (float): The phase shift of the cosine wave.</span>
 <span class="sd">            d (float): The displacement of the cosine wave.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Cosine</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">amp</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Evaluate the cosine mean function at the given input.</span>
 
 <span class="sd">        Args:</span>
@@ -335,7 +335,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: An array with the cosine mean values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
             <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">((</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">t</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>  <span class="c1"># NOQA</span>
@@ -347,7 +347,7 @@
 <div class="viewcode-block" id="Keplerian">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.Keplerian">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Keplerian</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Keplerian mean function for modeling radial velocity (RV) signals.</span>
 
 <span class="sd">    This class adapts the Keplerian model for RV signals, using parameters</span>
@@ -375,16 +375,16 @@
 
 <span class="sd">    Returns:</span>
 <span class="sd">        np.ndarray: RV signal computed from the model.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">6</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">ecc</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize Keplerian.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Initialize Keplerian."""</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">Keplerian</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">ecc</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Calculate Keplerian.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Calculate Keplerian."""</span>
         <span class="n">p</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">ecc</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span>
         <span class="k">return</span> <span class="n">_keplerian_rv</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">ecc</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">phi</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span></div>
 
@@ -393,7 +393,7 @@
 <div class="viewcode-block" id="UdHO">
 <a class="viewcode-back" href="../../../tedi.html#src.tedi.means.UdHO">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">UdHO</span><span class="p">(</span><span class="n">MeanModel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Underdamped Harmonic Oscillator mean function.</span>
 
 <span class="sd">    This class models an underdamped harmonic oscillator as</span>
@@ -408,12 +408,12 @@
 <span class="sd">        w (float): Angular frequency of the oscillation.</span>
 <span class="sd">        phi (float): Phase shift, determines the initial phase of the</span>
 <span class="sd">            oscillation.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_parsize</span> <span class="o">=</span> <span class="mi">4</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">w</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">phi</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize the Underdamped Harmonic Oscillator mean function.</span>
 
 <span class="sd">        Args:</span>
@@ -422,12 +422,12 @@
 <span class="sd">            w (float): Angular frequency of the oscillation.</span>
 <span class="sd">            phi (float): Phase shift, determines the initial phase of the</span>
 <span class="sd">                oscillation.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">(</span><span class="n">UdHO</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">phi</span><span class="p">)</span>
 
     <span class="nd">@array_input</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the mean function for the given time array.</span>
 
 <span class="sd">        Args:</span>
@@ -435,7 +435,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: Computed mean values based on the model.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">phi</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pars</span>
         <span class="k">return</span> <span class="n">a</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">b</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">t</span> <span class="o">+</span> <span class="n">phi</span><span class="p">)</span></div>
 

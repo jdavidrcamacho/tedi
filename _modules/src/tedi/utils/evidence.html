@@ -71,7 +71,7 @@
            <div itemprop="articleBody">
              
   <h1>Source code for src.tedi.utils.evidence</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Functions for the evidence calculation.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Functions for the evidence calculation."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span>
 
@@ -85,9 +85,9 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">multivariate_normal</span><span class="p">(</span>
     <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">c</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;cholesky&quot;</span><span class="p">,</span> <span class="s2">&quot;solve&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;cholesky&quot;</span><span class="p">,</span>  <span class="c1"># NOQA</span>
+    <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"cholesky"</span><span class="p">,</span> <span class="s2">"solve"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"cholesky"</span><span class="p">,</span>  <span class="c1"># NOQA</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the multivariate normal density.</span>
 
 <span class="sd">    Args:</span>
@@ -95,8 +95,8 @@
 <span class="sd">            vector.</span>
 <span class="sd">        c (np.ndarray): A 2-D array or matrix of shape (k, k) representing the</span>
 <span class="sd">            covariance matrix.</span>
-<span class="sd">        method (Literal[&quot;cholesky&quot;, &quot;solve&quot;], optional): Computation method.</span>
-<span class="sd">            ``cholesky`` uses SciPy&#39;s Cholesky routines; ``solve`` uses</span>
+<span class="sd">        method (Literal["cholesky", "solve"], optional): Computation method.</span>
+<span class="sd">            ``cholesky`` uses SciPy's Cholesky routines; ``solve`` uses</span>
 <span class="sd">            ``numpy.linalg.solve`` and ``numpy.linalg.slogdet``. Defaults to</span>
 <span class="sd">            ``cholesky``.</span>
 
@@ -105,12 +105,12 @@
 
 <span class="sd">    Raises:</span>
 <span class="sd">        ValueError: If the specified method is invalid.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="c1"># Compute normalization factor used for all methods.</span>
     <span class="n">normalization_factor</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
 
     <span class="c1"># Use Cholesky decomposition of covariance.</span>
-    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">&quot;cholesky&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"cholesky"</span><span class="p">:</span>
         <span class="n">cho</span><span class="p">,</span> <span class="n">lower</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cho_factor</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
         <span class="n">alpha</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cho_solve</span><span class="p">((</span><span class="n">cho</span><span class="p">,</span> <span class="n">lower</span><span class="p">),</span> <span class="n">r</span><span class="p">)</span>
         <span class="k">return</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span>
@@ -119,22 +119,22 @@
             <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">cho</span><span class="p">)))</span>  <span class="c1"># NOQA</span>
         <span class="p">)</span>
     <span class="c1"># Use slogdet and solve</span>
-    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">&quot;solve&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"solve"</span><span class="p">:</span>
         <span class="n">sign</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">slogdet</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">sign</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">LinAlgError</span><span class="p">(</span>
-                <span class="s2">&quot;Covariance matrix is not positive definite&quot;</span>
+                <span class="s2">"Covariance matrix is not positive definite"</span>
             <span class="p">)</span>
         <span class="n">alpha</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span>
         <span class="k">return</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">normalization_factor</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span> <span class="o">+</span> <span class="n">d</span><span class="p">)</span>
-    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Invalid method. Choose either &#39;cholesky&#39; or &#39;solve&#39;.&quot;</span><span class="p">)</span></div>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Invalid method. Choose either 'cholesky' or 'solve'."</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="MultivariateGaussian">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.evidence.MultivariateGaussian">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MultivariateGaussian</span><span class="p">(</span><span class="n">sp</span><span class="o">.</span><span class="n">stats</span><span class="o">.</span><span class="n">rv_continuous</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Multivariate Gaussian distribution.</span>
 
 <span class="sd">    Args:</span>
@@ -142,10 +142,10 @@
 <span class="sd">            Gaussian distribution.</span>
 <span class="sd">        cov (np.ndarray): Covariance matrix of shape (k, k) for the</span>
 <span class="sd">            multivariate Gaussian distribution.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mu</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cov</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize multivariate gaussian distribution.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Initialize multivariate gaussian distribution."""</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">=</span> <span class="n">mu</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">cov</span> <span class="o">=</span> <span class="n">cov</span> <span class="o">+</span> <span class="mf">1e-10</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mu</span><span class="p">))</span>
@@ -154,16 +154,16 @@
 <div class="viewcode-block" id="MultivariateGaussian.pdf">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.evidence.MultivariateGaussian.pdf">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pdf</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;cholesky&quot;</span><span class="p">,</span> <span class="s2">&quot;solve&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;cholesky&quot;</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"cholesky"</span><span class="p">,</span> <span class="s2">"solve"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"cholesky"</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the probability density function (PDF).</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            x (np.ndarray): Input data with shape (n, k) for n samples of k</span>
 <span class="sd">                dimensions, or (k,) for a single sample.</span>
-<span class="sd">            method (Literal[&quot;cholesky&quot;, &quot;solve&quot;], optional): Method to use for</span>
-<span class="sd">                computation. Defaults to &quot;cholesky&quot;.</span>
+<span class="sd">            method (Literal["cholesky", "solve"], optional): Method to use for</span>
+<span class="sd">                computation. Defaults to "cholesky".</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: Probability density function values for the input data.</span>
@@ -172,13 +172,13 @@
 <span class="sd">        Raises:</span>
 <span class="sd">            ValueError: If the input array `x` is not 1-D or 2-D, or if the</span>
 <span class="sd">                dimensions do not match the covariance matrix.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cov</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">&quot;Input array not aligned with covariance. &quot;</span>
-                    <span class="s2">&quot;It must have dimensions (n x k), where k is &quot;</span>
-                    <span class="s2">&quot;the dimension of the multivariate Gaussian.&quot;</span>
+                    <span class="s2">"Input array not aligned with covariance. "</span>
+                    <span class="s2">"It must have dimensions (n x k), where k is "</span>
+                    <span class="s2">"the dimension of the multivariate Gaussian."</span>
                 <span class="p">)</span>
             <span class="n">mvg</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
             <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">rr</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -188,13 +188,13 @@
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span>
                 <span class="n">multivariate_normal</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cov</span><span class="p">,</span> <span class="n">method</span><span class="p">)</span>
             <span class="p">)</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Input array must be 1- or 2-D.&quot;</span><span class="p">)</span></div>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Input array must be 1- or 2-D."</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="MultivariateGaussian.rvs">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.evidence.MultivariateGaussian.rvs">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">rvs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nsamples</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Generate random samples from the multivariate Gaussian distribution.</span>
 
 <span class="sd">        Args:</span>
@@ -202,7 +202,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: Random samples with shape (nsamples, k).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">multivariate_normal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mu</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cov</span><span class="p">,</span> <span class="n">nsamples</span><span class="p">)</span></div>
 </div>
 
@@ -211,7 +211,7 @@
 <div class="viewcode-block" id="log_sum">
 <a class="viewcode-back" href="../../../../tedi.utils.html#src.tedi.utils.evidence.log_sum">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">log_sum</span><span class="p">(</span><span class="n">log_summands</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the logarithm of the sum of exponentials of input elements.</span>
 
 <span class="sd">    Args:</span>
@@ -219,9 +219,9 @@
 
 <span class="sd">    Returns:</span>
 <span class="sd">        float: Logarithm of the sum of exponentials of the input elements.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="n">log_summands</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;log_summands must not be empty&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"log_summands must not be empty"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">logsumexp</span><span class="p">(</span><span class="n">log_summands</span><span class="p">))</span></div>
 
 
@@ -235,7 +235,7 @@
     <span class="n">lnlikeargs</span><span class="p">:</span> <span class="n">Tuple</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute the harmonic mean estimate of the marginal likelihood.</span>
 
 <span class="sd">    The estimation is based on n posterior samples (indexed by s, with s = 0,</span>
@@ -263,14 +263,14 @@
 
 <span class="sd">    References:</span>
 <span class="sd">        Kass &amp; Raftery (1995), JASA vol. 90, N. 430, pp. 773-795</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lnlike_post</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">posterior_sample</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">lnlikefunc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">&quot;Likelihood function must be provided if lnlike_post is empty.&quot;</span>
+                <span class="s2">"Likelihood function must be provided if lnlike_post is empty."</span>
             <span class="p">)</span>
 
-        <span class="n">samplesize</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;size&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">posterior_sample</span><span class="p">))</span>
+        <span class="n">samplesize</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"size"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">posterior_sample</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">samplesize</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">posterior_sample</span><span class="p">):</span>
             <span class="n">indexes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span>
                 <span class="nb">len</span><span class="p">(</span><span class="n">posterior_sample</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="n">samplesize</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span>
@@ -281,15 +281,15 @@
         <span class="c1"># Compute log likelihood in posterior sample.</span>
         <span class="n">log_likelihood</span> <span class="o">=</span> <span class="n">lnlikefunc</span><span class="p">(</span><span class="n">posterior_subsample</span><span class="p">,</span> <span class="o">*</span><span class="n">lnlikeargs</span><span class="p">)</span>
     <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">lnlike_post</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="n">samplesize</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;size&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lnlike_post</span><span class="p">))</span>
+        <span class="n">samplesize</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"size"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lnlike_post</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">samplesize</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">samplesize</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">lnlike_post</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;size must be between 1 and the sample length&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"size must be between 1 and the sample length"</span><span class="p">)</span>
         <span class="n">log_likelihood</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span>
             <span class="n">lnlike_post</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">samplesize</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span>
         <span class="p">)</span>  <span class="c1"># NOQA</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">&quot;At least one of lnlike_post or posterior_sample must be provided.&quot;</span>
+            <span class="s2">"At least one of lnlike_post or posterior_sample must be provided."</span>
         <span class="p">)</span>
 
     <span class="n">hme</span> <span class="o">=</span> <span class="o">-</span><span class="n">log_sum</span><span class="p">(</span><span class="o">-</span><span class="n">log_likelihood</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">log_likelihood</span><span class="p">))</span>
@@ -302,7 +302,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">run_hme_mc</span><span class="p">(</span>
     <span class="n">log_likelihood</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">nmc</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">samplesize</span><span class="p">:</span> <span class="nb">int</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>  <span class="c1"># NOQA</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Run Monte Carlo simulations to compute the harmonic mean estimate.</span>
 
 <span class="sd">    Args:</span>
@@ -312,7 +312,7 @@
 
 <span class="sd">    Returns:</span>
 <span class="sd">        np.ndarray: Array of harmonic mean estimates from each simulation.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">hme</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nmc</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nmc</span><span class="p">):</span>
         <span class="n">hme</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">compute_harmonicmean</span><span class="p">(</span><span class="n">log_likelihood</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">samplesize</span><span class="p">)</span>
