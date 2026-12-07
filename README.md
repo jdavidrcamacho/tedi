@@ -5,8 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PyPI](https://badge.fury.io/py/tedi.svg)](https://pypi.org/project/tedi/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.14558329.svg)](https://doi.org/10.5281/zenodo.14558329)
-[![pipeline status](https://gitlab.com/jdavidrcamacho-projects/astronomy/tedi/badges/master/pipeline.svg)](https://gitlab.com/jdavidrcamacho-projects/astronomy/tedi/-/pipelines)
-[![coverage report](https://gitlab.com/jdavidrcamacho-projects/astronomy/tedi/badges/master/coverage.svg)](https://gitlab.com/jdavidrcamacho-projects/astronomy/tedi/-/graphs/master/charts)
+[![GitHub Actions](https://github.com/jdavidrcamacho/tedi/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/jdavidrcamacho/tedi/actions/workflows/ci.yaml)
 
 `tedi` provides Gaussian-process and Student-t-process regression tools for
 time-series analysis, with a focus on modelling stellar activity in radial
@@ -51,7 +50,7 @@ prediction, uncertainty, covariance, _ = process.prediction(
 ```
 
 More examples are available in [`examples/`](examples), and the project
-documentation is published on [GitLab Pages](https://jdavidrcamacho-projects.gitlab.io/astronomy/tedi/).
+documentation is published on [GitHub Pages](https://jdavidrcamacho.github.io/tedi/).
 
 ---
 ## Mathematical conventions
@@ -83,12 +82,12 @@ make run-examples
 ```
 
 The source repository and issue tracker are hosted on
-[GitLab](https://gitlab.com/jdavidrcamacho-projects/astronomy/tedi).
+[GitHub](https://github.com/jdavidrcamacho/tedi).
 
 ---
 ## License
 
-MIT © 2018–2026 [João Camacho](https://gitlab.com/jdavidrcamacho)
+MIT © 2018–2026 [João Camacho](https://github.com/jdavidrcamacho)
 
 ---
 ## AI-assisted development
