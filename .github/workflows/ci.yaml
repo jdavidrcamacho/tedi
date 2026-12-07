@@ -16,7 +16,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install Poetry
-        run: pipx install poetry==1.5.1
+        run: pipx install poetry==2.4.1
         env:
           POETRY_VIRTUALENVS_CREATE: true
           POETRY_VIRTUALENVS_IN_PROJECT: true
@@ -31,8 +31,6 @@ jobs:
       - name: Install dependencies
         if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
         run: |
-          poetry cache clear . --all
-          rm poetry.lock
           poetry install --no-interaction --no-root
 
       - name: Generate mypy cache key
