@@ -2,10 +2,20 @@
 
 import numpy as np
 
+from .utils.function import _keplerian_rv
 from .utils.means import MeanModel, array_input
 
 pi, exp, sine, cosine, sqrt = np.pi, np.exp, np.sin, np.cos, np.sqrt
-__all__ = ["Constant", "Linear", "Parabola", "Cubic", "Keplerian", "UdHO"]
+__all__ = [
+    "Constant",
+    "Linear",
+    "Parabola",
+    "Cubic",
+    "Sine",
+    "Cosine",
+    "Keplerian",
+    "UdHO",
+]
 
 
 class Constant(MeanModel):
@@ -75,8 +85,7 @@ class Linear(MeanModel):
         Returns:
             np.ndarray: An array with the linear mean values.
         """
-        t_mean = t.mean()
-        return self.pars[0] * (t - t_mean) + np.full(t.shape, self.pars[1])
+        return self.pars[0] * t + self.pars[1]
 
 
 class Parabola(MeanModel):
@@ -195,7 +204,8 @@ class Sine(MeanModel):
             np.ndarray: An array with the sinusoidal mean values.
         """
         return (
-            self.pars[0] * np.sin((2 * np.pi * t / self.pars[1]) + self.pars[2])  # NOQA
+            self.pars[0]
+            * np.sin((2 * np.pi * t / self.pars[1]) + self.pars[2])  # NOQA
             + self.pars[3]
         )
 
@@ -205,7 +215,7 @@ class Cosine(MeanModel):
     Cosine mean function.
 
     This class models a mean function of the form:
-        m(t) = amplitude^2 * cos((2 * pi * t / P) + phase) + displacement
+        m(t) = amplitude * cos((2 * pi * t / P) + phase) + displacement
 
     Attributes:
         _parsize (int): The number of parameters in the mean model.
@@ -237,7 +247,7 @@ class Cosine(MeanModel):
             np.ndarray: An array with the cosine mean values.
         """
         return (
-            self.pars[0] ** 2
+            self.pars[0]
             * np.cos((2 * np.pi * t / self.pars[1]) + self.pars[2])  # NOQA
             + self.pars[3]
         )
@@ -260,7 +270,7 @@ class Keplerian(MeanModel):
         nu = 2 * atan(sqrt((1 + ecc) / (1 - ecc)) * tan(E(t) / 2))
 
     Attributes:
-        _parsize (int): Number of parameters in the Keplerian model (5).
+        _parsize (int): Number of parameters in the Keplerian model (6).
 
     Parameters:
         p (float): Period in days.
@@ -276,8 +286,6 @@ class Keplerian(MeanModel):
 
     _parsize = 6
 
-    _parsize = 5
-
     def __init__(self, p, k, ecc, w, phi, offset) -> None:
         """Initialize Keplerian."""
         super(Keplerian, self).__init__(p, k, ecc, w, phi, offset)
@@ -285,41 +293,15 @@ class Keplerian(MeanModel):
     def __call__(self, t):
         """Calculate Keplerian."""
         p, k, ecc, w, phi, offset = self.pars
-        t0 = t[0] - (p * phi) / (2.0 * np.pi)
-        m0 = 2 * np.pi * (t - t0) / p  # first guess at M and E
-        e0 = m0 + ecc * np.sin(m0) + 0.5 * (ecc**2) * np.sin(2 * m0)
-        m1 = e0 - ecc * np.sin(e0) - m0  # goes to zero when converges
-        criteria = 1e-10
-        convd = np.where(np.abs(m1) > criteria)[0]  # indices not converged
-        nd = len(convd)  # number of unconverged elements
-        count = 0
-        while nd > 0:
-            count += 1
-            e = e0
-            m1p = 1 - ecc * np.cos(e)
-            m1pp = ecc * np.sin(e)
-            m1ppp = 1 - m1p
-            d1 = -m1 / m1p
-            d2 = -m1 / (m1p + d1 * m1pp / 2.0)
-            d3 = -m1 / (m1p + d2 * m1pp / 2.0 + d2 * d2 * m1ppp / 6.0)
-            e = e + d3
-            e0 = e
-            m0 = e0 - ecc * np.sin(e0)
-            m1 = e0 - ecc * np.sin(e0) - m0
-            convergence_criteria = np.abs(m1) > criteria
-            nd = np.sum(convergence_criteria is True)
-        nu = 2 * np.arctan(np.sqrt((1 + ecc) / (1 - ecc)) * np.tan(e0 / 2))
-        rv = k * (ecc * np.cos(w) + np.cos(w + nu)) + offset
-        return rv
+        return _keplerian_rv(t, p, k, ecc, w, phi, offset)
 
 
 class UdHO(MeanModel):
     """
     Underdamped Harmonic Oscillator mean function.
 
-    This class models a mean function based on an underdamped harmonic
-    oscillator:
-        m(t) = a * exp(-b * t) * cos(w * t + phi)
+    This class models an underdamped harmonic oscillator as
+    ``m(t) = a * exp(-b * t) * cos(w * t + phi)``.
 
     Attributes:
         _parsize (int): Number of parameters in the model.
@@ -347,8 +329,6 @@ class UdHO(MeanModel):
         """
         super(UdHO, self).__init__(a, b, w, phi)
 
-    _parsize = 4
-
     @array_input
     def __call__(self, t: np.ndarray) -> np.ndarray:
         """
@@ -361,4 +341,4 @@ class UdHO(MeanModel):
             np.ndarray: Computed mean values based on the model.
         """
         a, b, w, phi = self.pars
-        return a**2 * np.exp(-b * t) * np.cos(w * t + phi)
+        return a * np.exp(-b * t) * np.cos(w * t + phi)

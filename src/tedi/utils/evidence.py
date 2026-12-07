@@ -1,10 +1,10 @@
 """Functions for the evidence calculation."""
 
-from math import log
 from typing import Callable, Literal, Optional, Tuple
 
 import numpy as np
 import scipy as sp  # type: ignore
+from scipy.special import logsumexp  # type: ignore
 
 
 def multivariate_normal(
@@ -20,12 +20,10 @@ def multivariate_normal(
             vector.
         c (np.ndarray): A 2-D array or matrix of shape (k, k) representing the
             covariance matrix.
-        method (Literal["cholesky", "solve"], optional): The method used to
-            compute the multivariate density.
-                - "cholesky": Uses Cholesky decomposition via
-                scipy.linalg.cho_factor` and `scipy.linalg.cho_solve`.
-                - "solve": Uses `np.linalg.solve` and `np.linalg.slogdet`.
-            Default is "cholesky".
+        method (Literal["cholesky", "solve"], optional): Computation method.
+            ``cholesky`` uses SciPy's Cholesky routines; ``solve`` uses
+            ``numpy.linalg.solve`` and ``numpy.linalg.slogdet``. Defaults to
+            ``cholesky``.
 
     Returns:
         float: The multivariate density value at the residual vector `r`.
@@ -47,7 +45,11 @@ def multivariate_normal(
         )
     # Use slogdet and solve
     if method == "solve":
-        (_, d) = np.linalg.slogdet(c)
+        sign, d = np.linalg.slogdet(c)
+        if sign <= 0:
+            raise np.linalg.LinAlgError(
+                "Covariance matrix is not positive definite"
+            )
         alpha = np.linalg.solve(c, r)
         return -0.5 * (normalization_factor + np.dot(r, alpha) + d)
     raise ValueError("Invalid method. Choose either 'cholesky' or 'solve'.")
@@ -103,7 +105,9 @@ class MultivariateGaussian(sp.stats.rv_continuous):
                 mvg[s] = multivariate_normal(rr - self.mu, self.cov, method)
             return mvg
         if len(x.shape) == 1:
-            return np.array(multivariate_normal(x - self.mu, self.cov, method))
+            return np.atleast_1d(
+                multivariate_normal(x - self.mu, self.cov, method)
+            )
         raise ValueError("Input array must be 1- or 2-D.")
 
     def rvs(self, nsamples: int) -> np.ndarray:
@@ -129,12 +133,9 @@ def log_sum(log_summands: np.ndarray) -> float:
     Returns:
         float: Logarithm of the sum of exponentials of the input elements.
     """
-    a = np.inf
-    x = log_summands.copy()
-    while a == np.inf or a == -np.inf or np.isnan(a):
-        a = x[0] + np.log(1 + np.sum(np.exp(x[1:] - x[0])))
-        x = np.random.permutation(x)  # Instead of random.shuffle(x)
-    return a
+    if np.size(log_summands) == 0:
+        raise ValueError("log_summands must not be empty")
+    return float(logsumexp(log_summands))
 
 
 def compute_harmonicmean(
@@ -142,7 +143,7 @@ def compute_harmonicmean(
     posterior_sample: Optional[np.ndarray] = None,
     lnlikefunc: Optional[Callable[[np.ndarray], np.ndarray]] = None,
     lnlikeargs: Tuple = (),
-    **kwargs
+    **kwargs,
 ) -> float:
     """
     Compute the harmonic mean estimate of the marginal likelihood.
@@ -181,15 +182,18 @@ def compute_harmonicmean(
 
         samplesize = kwargs.pop("size", len(posterior_sample))
         if samplesize < len(posterior_sample):
-            posterior_subsample = np.random.choice(
-                posterior_sample, size=samplesize, replace=False
+            indexes = np.random.choice(
+                len(posterior_sample), size=samplesize, replace=False
             )
+            posterior_subsample = posterior_sample[indexes]
         else:
             posterior_subsample = posterior_sample.copy()
         # Compute log likelihood in posterior sample.
         log_likelihood = lnlikefunc(posterior_subsample, *lnlikeargs)
     elif len(lnlike_post) > 0:
         samplesize = kwargs.pop("size", len(lnlike_post))
+        if samplesize <= 0 or samplesize > len(lnlike_post):
+            raise ValueError("size must be between 1 and the sample length")
         log_likelihood = np.random.choice(
             lnlike_post, size=samplesize, replace=False
         )  # NOQA
@@ -198,7 +202,7 @@ def compute_harmonicmean(
             "At least one of lnlike_post or posterior_sample must be provided."
         )
 
-    hme = -log_sum(-log_likelihood) + log(len(log_likelihood))
+    hme = -log_sum(-log_likelihood) + np.log(len(log_likelihood))
     return hme
 
 

@@ -250,7 +250,7 @@ class Product(CompositeKernel):
         Returns:
             numpy.ndarray: Product of the evaluations of the base kernels at r.
         """
-        return np.prod(k(r) for k in self)  # type: ignore
+        return np.prod([k(r) for k in self.base_kernels], axis=0)
 
     def __repr__(self) -> str:
         """
@@ -273,3 +273,29 @@ class Product(CompositeKernel):
             numpy.ndarray: Kernel value computed by the composite kernel.
         """
         return self.base_kernels[0](r) * self.base_kernels[1](r)
+
+
+def rebuild_kernel(kernel: Kernel, new_params: list[float]) -> Kernel:
+    """Rebuild a possibly nested kernel using a flat parameter sequence."""
+    if len(new_params) != len(kernel.pars):
+        raise ValueError(
+            f"Expected {len(kernel.pars)} kernel parameters, "
+            f"received {len(new_params)}"
+        )
+
+    def rebuild(current: Kernel, offset: int) -> tuple[Kernel, int]:
+        if isinstance(current, CompositeKernel):
+            children = []
+            for child in current.base_kernels:
+                rebuilt_child, offset = rebuild(child, offset)
+                children.append(rebuilt_child)
+            return type(current)(*children), offset
+
+        count = len(current.pars)
+        values = new_params[offset : offset + count]
+        return type(current)(*values), offset + count
+
+    rebuilt, consumed = rebuild(kernel, 0)
+    if consumed != len(new_params):
+        raise ValueError("Not all kernel parameters were consumed")
+    return rebuilt

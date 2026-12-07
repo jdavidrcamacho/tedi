@@ -34,7 +34,9 @@ def test_update_kernel() -> None:  # type: ignore
     gp.update_kernel(new_params)
     updated_params = gp._kernel_parameters()
     assert updated_params[0] == 2.0, "First parameter should be updated to 2.0"
-    assert updated_params[1] == 0.5, "Second parameter should be updated to 0.5"  # NOQA
+    assert (
+        updated_params[1] == 0.5
+    ), "Second parameter should be updated to 0.5"  # NOQA
 
 
 def test_compute_covariance_matrix() -> None:  # type: ignore
@@ -74,9 +76,9 @@ def test_posterior_sample() -> None:  # type: ignore
     ), "Posterior sample shape mismatch"  # NOQA
 
 
-def test_compute_marginal_likelihood_sample() -> None:  # type: ignore
+def test_compute_marginal_likelihood_sample(tmp_path) -> None:  # type: ignore
     log_marg_likelihood_sample = gp.compute_marginal_likelihood_sample(
-        kernel, num_samples=10
+        kernel, num_samples=10, output_file=str(tmp_path / "results.txt")
     )
     assert isinstance(
         log_marg_likelihood_sample, float

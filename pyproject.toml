@@ -1,47 +1,57 @@
+[tool.black]
+line-length = 79
+target-version = ["py311"]
+
 [tool.isort]
 profile = "black"
 
 [tool.pytest.ini_options]
-testpaths = [
-    "tests",
-]
+testpaths = ["tests"]
 
 [tool.coverage.run]
-omit = [
-    "tests/*"
-]
+omit = ["tests/*"]
 
-[tool.poetry]
+[project]
 name = "tedi"
-version = "3.0.1"
-description = "A python library for Gaussian or Student-t processes regression"
-authors = ["joao.camacho <joao.camacho@astro.up.pt>"]
-repository = "https://github.com/jdavidrcamacho/tedi/"
+version = "4.0.0"
+description = "Gaussian and Student-t process regression for time-series analysis"
+authors = [
+    {name = "João Camacho", email = "jdavidrcamacho@protonmail.com"},
+]
+requires-python = ">=3.11,<3.15"
 license = "MIT"
 readme = "README.md"
+dependencies = [
+    "numpy>=2.0.1,<3",
+    "scipy>=1.14,<2",
+]
 
-[tool.poetry.dependencies]
-python = "^3.11"
-numpy = "^2.0.1"
-scipy = "^1.14.0"
-emcee = "^3.1.6"
-matplotlib = "^3.9.1"
-loguniform = "^2.0.1"
-corner = "^2.2.2"
-ipython = "^8.26.0"
-tqdm = "^4.66.5"
+[project.optional-dependencies]
+examples = [
+    "corner>=2.3,<3",
+    "emcee>=3.1.6,<4",
+    "matplotlib>=3.11.1,<4",
+]
+
+[project.urls]
+Documentation = "https://jdavidrcamacho.github.io/tedi/"
+Repository = "https://github.com/jdavidrcamacho/tedi"
 
 [tool.poetry.group.dev.dependencies]
 black = "*"
 flake8 = "*"
+isort = "*"
 mypy = "*"
+packaging = ">=24.2"
+pydocstyle = "*"
 pytest = "*"
 pytest-cov = "*"
-pydocstyle = "*"
-isort = "*"
-sphinx = "^8.2.3"
-sphinx-rtd-theme = "^3.0.2"
-
+sphinx = [
+    {version = ">=8.2.3,<9", python = "<3.12"},
+    {version = ">=9.1,<10", python = ">=3.12"},
+]
+sphinx-rtd-theme = ">=3.1,<4"
+twine = ">=6.2,<7"
 
 [build-system]
 requires = ["poetry-core"]
