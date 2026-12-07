@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.abspath(".."))
 project = "tedi"
 copyright = "2026, João Camacho"
 author = "João Camacho"
-release = "3.1.0"
+release = "4.0.0"
 
 extensions = [
     "sphinx.ext.autodoc",

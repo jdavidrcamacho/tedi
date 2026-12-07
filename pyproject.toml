@@ -13,7 +13,7 @@ omit = ["tests/*"]
 
 [project]
 name = "tedi"
-version = "3.1.0"
+version = "4.0.0"
 description = "Gaussian and Student-t process regression for time-series analysis"
 authors = [
     {name = "João Camacho", email = "jdavidrcamacho@protonmail.com"},
