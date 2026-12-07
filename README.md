@@ -91,9 +91,11 @@ The source repository and issue tracker are hosted on
 MIT © 2018–2026 [João Camacho](https://gitlab.com/jdavidrcamacho)
 
 ---
-## AI disclaimer
+## AI-assisted development
 
-This project is an update of its GitHub sister [repository](https://github.com/jdavidrcamacho/tedi) and uses AI-assisted development tools. AI agents have operated
-autonomously on multi-step tasks, while a human reviewed their output and
+This project uses AI-assisted development tools. AI agents have worked
+autonomously on multi-step tasks. A human maintainer reviewed their output and
 diffs, resolved conflicts, and approved merges. Final decisions and
 responsibility remain with the human maintainers.
+
+For a release predating AI-assisted development, use tedi 3.0.1 or earlier.
