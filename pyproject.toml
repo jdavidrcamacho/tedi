@@ -34,8 +34,8 @@ examples = [
 ]
 
 [project.urls]
-Documentation = "https://jdavidrcamacho-projects.gitlab.io/astronomy/tedi/"
-Repository = "https://gitlab.com/jdavidrcamacho-projects/astronomy/tedi"
+Documentation = "https://jdavidrcamacho.github.io/tedi/"
+Repository = "https://github.com/jdavidrcamacho/tedi"
 
 [tool.poetry.group.dev.dependencies]
 black = "*"
