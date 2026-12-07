@@ -31,11 +31,11 @@ help:
 	@echo "  check-all        Run static checks, tests, docs, and package checks"
 
 check-format:
-	find $(PYTHON_DIRS) -name '*.py' -exec $(POETRY) black --check {} \;
+	$(POETRY) black --check $(PYTHON_DIRS)
 	$(POETRY) isort --check-only --profile black $(PYTHON_DIRS)
 
 fix-format:
-	find $(PYTHON_DIRS) -name '*.py' -exec $(POETRY) black {} \;
+	$(POETRY) black $(PYTHON_DIRS)
 	$(POETRY) isort --profile black $(PYTHON_DIRS)
 
 check-lint:

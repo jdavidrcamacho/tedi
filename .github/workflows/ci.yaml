@@ -33,7 +33,7 @@ jobs:
 
       - name: Linting with flake8
         run: |
-          poetry run flake8 --statistics examples/ src/ tests/
+          poetry run flake8 --statistics --extend-ignore=E203 examples/ src/ tests/
 
       - name: Run unit tests
         run: |
