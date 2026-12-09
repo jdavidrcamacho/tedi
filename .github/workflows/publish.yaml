@@ -1,0 +1,76 @@
+name: Publish TEDI 4.0.0
+
+on:
+  push:
+    tags: [v4.0.0]
+  schedule:
+    - cron: '0 0 10 12 *'
+      timezone: Europe/Lisbon
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and verify distributions
+        run: |
+          python -m pip install poetry==2.4.1
+          poetry install --no-interaction --no-root
+          test "$(poetry version --short)" = "${GITHUB_REF_NAME#v}"
+          poetry run black --check examples/ src/ tests/
+          poetry run isort --check-only --profile black examples/ src/ tests/
+          poetry run flake8 --statistics --extend-ignore=E203 examples/ src/ tests/
+          poetry run python -m pytest --cov-report term-missing --cov=src/
+          poetry run pydocstyle examples/ src/ tests/
+          poetry build
+          poetry run twine check --strict dist/*
+          python -m venv "$RUNNER_TEMP/tedi-smoke"
+          smoke_python="$RUNNER_TEMP/tedi-smoke/bin/python"
+          "$smoke_python" -m pip install dist/*.whl
+          "$smoke_python" -m pip check
+          "$smoke_python" -I -c 'import tedi; from importlib.metadata import version; assert version("tedi") == "4.0.0"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tedi-4.0.0-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - name: Find the successful build for v4.0.0
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Europe/Lisbon
+        run: |
+          test "$(date +%F)" = '2026-12-10'
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v4.0.0" --jq .sha)
+          run_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yaml/runs" \
+            -f event=push -f head_sha="$sha" -f status=success \
+            --jq '.workflow_runs[0].id // empty')
+          test -n "$run_id"
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: tedi-4.0.0-distributions
+          path: dist/
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.build.outputs.run-id }}
+      - uses: pypa/gh-action-pypi-publish@release/v1
