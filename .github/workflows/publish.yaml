@@ -74,3 +74,16 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ steps.build.outputs.run-id }}
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v4.0.0 --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "TEDI v4.0.0" --generate-notes --latest
