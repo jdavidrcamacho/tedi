@@ -53,7 +53,7 @@ def date_to_jd(year: int, month: int, day: float) -> float:
     Examples:
         Convert 6 a.m., February 17, 1985 to Julian Day:
 
-        $ date_to_jd(1985, 2, 17.25)
+        >>> date_to_jd(1985, 2, 17.25)
         2446113.75
     """
     if month == 1 or month == 2:
@@ -103,7 +103,7 @@ def jd_to_date(julian_day: float) -> tuple[int, int, float]:
     Examples:
         Convert Julian Day 2446113.75 to year, month, and day:
 
-        $ jd_to_date(2446113.75)
+        >>> jd_to_date(2446113.75)
         (1985, 2, 17.25)
     """
     julian_day += 0.5
@@ -153,7 +153,7 @@ def hmsm_to_days(
         float: Fractional days.
 
     Examples:
-        $ hmsm_to_days(hour=6)
+        >>> hmsm_to_days(hour=6)
         0.25
     """
     total_seconds = second + (microsecond / 1.0e6)
@@ -168,7 +168,7 @@ def days_to_hmsm(fractional_days: float) -> tuple[int, int, int, int]:
     Precision beyond microseconds is rounded to the nearest microsecond.
 
     Args:
-        fractional_days (float): Number of days. Must be less than 1.
+        fractional_days (float): Fraction of a day in [0, 1).
 
     Returns:
         tuple: A tuple containing:
@@ -178,10 +178,10 @@ def days_to_hmsm(fractional_days: float) -> tuple[int, int, int, int]:
             microsecond (int): Microsecond.
 
     Raises:
-        ValueError: If `fractional_days` is >= 1.
+        ValueError: If `fractional_days` falls outside [0, 1).
 
     Examples:
-        $ days_to_hmsm(0.1)
+        >>> days_to_hmsm(0.1)
         (2, 24, 0, 0)
     """
     if not 0 <= fractional_days < 1:
@@ -204,18 +204,21 @@ def datetime_to_jd(date: dt.datetime) -> float:
     """Convert a `datetime.datetime` object to Julian Day (JD).
 
     Args:
-        date (datetime.datetime): `datetime.datetime` instance.
+        date (datetime.datetime): Aware times are converted to UTC.
+            Naive times are interpreted as UTC.
 
     Returns:
         float: Julian Day.
 
     Examples:
-        $ d = datetime.datetime(1985, 2, 17, 6)
-        $ d
+        >>> d = dt.datetime(1985, 2, 17, 6)
+        >>> d
         datetime.datetime(1985, 2, 17, 6, 0)
-        $ datetime_to_jd(d)
+        >>> datetime_to_jd(d)
         2446113.75
     """
+    if date.utcoffset() is not None:
+        date = date.astimezone(dt.timezone.utc)
     fractional_day = date.day + hmsm_to_days(
         date.hour, date.minute, date.second, date.microsecond
     )
@@ -233,7 +236,7 @@ def jd_to_datetime(julian_day: float) -> dt.datetime:
         datetime.datetime: `datetime.datetime` object equivalent to Julian Day.
 
     Examples:
-        $ jd_to_datetime(2446113.75)
+        >>> jd_to_datetime(2446113.75)
         datetime.datetime(1985, 2, 17, 6, 0)
     """
     year, month, day = jd_to_date(julian_day)
@@ -254,10 +257,10 @@ def timedelta_to_days(time_delta: dt.timedelta) -> float:
         float: Total number of days in the `datetime.timedelta` object.
 
     Examples:
-        $ td = datetime.timedelta(4.5)
-        $ td
-        datetime.timedelta(4, 43200)
-        $ timedelta_to_days(td)
+        >>> td = dt.timedelta(4.5)
+        >>> td
+        datetime.timedelta(days=4, seconds=43200)
+        >>> timedelta_to_days(td)
         4.5
     """
     seconds = 24.0 * 3600.0

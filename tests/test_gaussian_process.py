@@ -1,7 +1,7 @@
 import numpy as np
 
-from src.tedi import kernels, means
-from src.tedi.gaussian_process import CreateProcess
+from tedi import kernels, means
+from tedi.gaussian_process import CreateProcess
 
 kernel = kernels.SquaredExponential(1.0, 1.0)
 mean = means.Constant(0.0)

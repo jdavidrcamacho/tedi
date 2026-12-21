@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.tedi.kernels import (
+from tedi.kernels import (
     RQP,
     Constant,
     Cosine,

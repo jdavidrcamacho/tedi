@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.tedi.utils.evidence import (
+from tedi.utils.evidence import (
     MultivariateGaussian,
     compute_harmonicmean,
     log_sum,
@@ -91,7 +91,7 @@ def test_compute_harmonicmean_with_lnlike_post() -> None:
 
 
 def test_compute_harmonicmean_with_posterior_sample() -> None:
-    posterior_sample = np.random.normal(0, 1, size=(100, 2))
+    posterior_sample = np.random.default_rng(42).normal(0, 1, size=(100, 2))
 
     def lnlikefunc(samples):
         return -0.5 * np.sum(samples**2, axis=1)
@@ -109,3 +109,23 @@ def test_run_hme_mc() -> None:
     assert isinstance(result, np.ndarray)
     assert result.shape == (nmc,)
     assert np.all(np.isfinite(result))
+
+
+@pytest.mark.parametrize("method", ["solve", "cholesky"])
+def test_gaussian_values(method):
+    from scipy.stats import multivariate_normal as normal
+
+    mu = np.array([1.0, -1.0])
+    cov = np.array([[2.0, 0.4], [0.4, 0.5]])
+    points = np.array([mu, [0.0, 3.0], [1.0, 1.0]])
+    expected = normal(mu, cov)
+    gaussian = MultivariateGaussian(mu, cov)
+    np.testing.assert_allclose(
+        gaussian.pdf(points, method), expected.pdf(points)
+    )
+    np.testing.assert_allclose(
+        gaussian.logpdf(points, method), expected.logpdf(points)
+    )
+    assert gaussian.pdf(mu, method).shape == (1,)
+    with pytest.raises(np.linalg.LinAlgError):
+        multivariate_normal(mu, -np.eye(2), method)

@@ -25,7 +25,7 @@ assert np.isclose(gp_loglike, -134.6115049347123)
 
 # Prediction
 tstar = np.linspace(0, 11, 1000)
-mean, std, _, t = gp1.prediction(time=tstar)
+mean, std, _, t = gp1.prediction(time=tstar, return_cov=False)
 std_min, std_max = mean - std, mean + std
 
 plt.figure()
@@ -42,9 +42,12 @@ gp_loglike = gp2.log_marginal_likelihood()
 print(f"GP log-likelihood = {gp_loglike}")
 assert np.isclose(gp_loglike, -765.3071447093483)
 
-mean, std, _, t = gp2.prediction(time=tstar)
+mean, std, _, t = gp2.prediction(time=tstar, return_cov=False)
 std_min, std_max = mean - std, mean + std
 plt.plot(t, mean, "-g", alpha=0.75, label="Harmonic-periodic GP")
 plt.fill_between(tstar, std_max.T, std_min.T, color="green", alpha=0.25)
 
-plt.show()
+if plt.get_backend().lower() == "agg":
+    plt.gcf().canvas.draw()
+else:
+    plt.show()

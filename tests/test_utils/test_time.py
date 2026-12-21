@@ -1,6 +1,6 @@
 import datetime as dt
 
-from src.tedi.utils import time
+from tedi.utils import time
 
 
 def test_mjd_to_jd() -> None:

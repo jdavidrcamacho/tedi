@@ -1,6 +1,6 @@
 """Computation of the evidence using the method of Perrakis et al. (2014)."""
 
-from math import log, sqrt
+from math import log
 from typing import Callable, Optional, Tuple, Union
 
 import numpy as np
@@ -21,9 +21,11 @@ def compute_perrakis_estimate(
     **kwargs,
 ) -> Union[float, Tuple[float, float]]:
     """
-    Compute the Perrakis estimate of the Bayesian evidence.
+    Estimate the natural logarithm of Bayesian evidence.
 
-    The estimation is based on `m` marginal posterior samples.
+    Callbacks must return one log value per row. Negative infinity
+    represents zero weight. Remove fixed parameters before estimation.
+    Error estimation requires at least four selected rows.
 
     Args:
         marginal_sample (np.ndarray): A sample from the parameter marginal
@@ -48,65 +50,51 @@ def compute_perrakis_estimate(
 
     Returns:
         Union[float, Tuple[float, float]]: The Perrakis estimate of the
-            Bayesian evidence. If `errorestimation` is True, also returns the
-            standard error.
+            log evidence. If `errorestimation` is True, also returns the
+            standard error of the batch log estimates.
 
     References:
         Perrakis et al. (2014; arXiv:1311.0674)
     """
-    if errorestimation:
-        initial_sample = marginal_sample
-    marginal_sample = make_marginal_samples(marginal_sample, nsamples)
-    if not isinstance(marginal_sample, np.ndarray):
-        marginal_sample = np.array(marginal_sample)
-    number_parameters = marginal_sample.shape[1]
-    print("Estimating marginal posterior density for each parameter...")
-    marginal_posterior_density = np.zeros(marginal_sample.shape)
-    for parameter_index in range(number_parameters):
-        x = marginal_sample[:, parameter_index]
-        # Estimate density with method "densityestimation".
-        marginal_posterior_density[:, parameter_index] = estimate_density(
-            x, method=densityestimation, **kwargs
+    initial = np.asarray(marginal_sample, dtype=float)
+    sample = make_marginal_samples(initial, nsamples)
+    count = len(sample)
+    log_density = np.zeros(count)
+    for column in sample.T:
+        log_density += _log_density(column, densityestimation, **kwargs)
+
+    prior = np.asarray(lnpriorfunc(sample, *lnpriorargs))
+    likelihood = np.asarray(lnlikefunc(sample, *lnlikeargs))
+    for values in (prior, likelihood):
+        if values.shape != (count,) or np.any(
+            np.isnan(values) | np.isposinf(values)
+        ):
+            raise ValueError("Expected one finite log value or -inf per row")
+    estimate = log_sum(likelihood + prior - log_density) - log(count)
+    if not errorestimation:
+        return estimate
+
+    batches = min(10, count // 2)
+    if batches < 2:
+        raise ValueError("Error estimation requires at least four samples")
+    estimates = [
+        _perrakis_error(
+            batch,
+            lnlikefunc,
+            lnpriorfunc,
+            nsamples=len(batch),
+            densityestimation=densityestimation,
+            lnlikeargs=lnlikeargs,
+            lnpriorargs=lnpriorargs,
+            **kwargs,
         )
-    print("Computing produt of marginal posterior densities for parameters")
-    prod_marginal_densities = marginal_posterior_density.prod(axis=1)
-    print("Computing lnprior and likelihood in marginal sample")
-    log_prior = lnpriorfunc(marginal_sample, *lnpriorargs)
-    log_likelihood = lnlikefunc(marginal_sample, *lnlikeargs)
-    print("Masking non-finite values and invalid marginal densities")
-    cond = (
-        np.isfinite(log_likelihood)
-        & np.isfinite(log_prior)
-        & np.isfinite(prod_marginal_densities)
-        & (prod_marginal_densities > 0)
-    )
-    log_summands = (
-        log_likelihood[cond]
-        + log_prior[cond]
-        - np.log(prod_marginal_densities[cond])  # NOQA
-    )
-    if not np.any(cond):
-        raise ValueError("No finite samples with positive marginal density")
-    perr = log_sum(log_summands) - log(len(log_summands))
-    # error estimation
-    if errorestimation:
-        number_batches = min(10, len(initial_sample))
-        meanErr = [
-            _perrakis_error(
-                batch,
-                lnlikefunc,
-                lnpriorfunc,
-                nsamples=min(nsamples, len(batch)),
-                densityestimation=densityestimation,
-                lnlikeargs=lnlikeargs,
-                lnpriorargs=lnpriorargs,
-                **kwargs,
-            )
-            for batch in np.array_split(initial_sample, number_batches)
-        ]
-        stdErr = np.std(meanErr)
-        return perr, float(stdErr)
-    return perr
+        for batch in np.array_split(initial[-count:], batches)
+    ]
+    if not np.all(np.isfinite(estimates)):
+        raise ValueError(
+            "Cannot estimate uncertainty with zero-evidence batches"
+        )
+    return estimate, float(np.std(estimates, ddof=1) / np.sqrt(batches))
 
 
 def _perrakis_error(
@@ -165,26 +153,37 @@ def estimate_density(
         x (np.ndarray): Sample data.
         method (str, optional): Method for density estimation
             ("histogram", "kde", or "normal"). Defaults to "histogram".
-        **kwargs: Additional parameters for the density estimation method.
+        **kwargs: Set nbins for histograms (default 100).
 
     Returns:
         np.ndarray: Density estimation at the sample points.
 
     Raises:
-        ValueError: If an invalid method is specified.
+        ValueError: For unknown methods, nonfinite data or constant
+            samples with normal or KDE estimation.
     """
-    nbins = kwargs.pop("nbins", 100)
-    if method == "normal":
-        return scipy.stats.norm.pdf(x, loc=x.mean(), scale=sqrt(x.var()))
-    if method == "kde":
-        return scipy.stats.gaussian_kde(x)(x)
-    if method == "histogram":
-        density, bin_edges = np.histogram(x, nbins, density=True)
-        density_indexes = np.searchsorted(bin_edges, x, side="left")
-        density_indexes = np.where(
-            density_indexes > 0, density_indexes, density_indexes + 1
+    return np.exp(_log_density(x, method, **kwargs))
+
+
+def _log_density(x: np.ndarray, method: str, **kwargs) -> np.ndarray:
+    """Evaluate the fitted log density at each observed parameter value."""
+    x = np.asarray(x, dtype=float)
+    if x.ndim != 1 or x.size == 0 or not np.isfinite(x).all():
+        raise ValueError("Expected a finite, nonempty parameter vector")
+    if method in ("normal", "kde") and np.ptp(x) == 0:
+        raise ValueError(
+            "Remove constant parameters before density estimation"
         )
-        return density[density_indexes - 1]
+    if method == "normal":
+        return scipy.stats.norm.logpdf(x, loc=x.mean(), scale=x.std())
+    if method == "kde":
+        return scipy.stats.gaussian_kde(x).logpdf(x)
+    if method == "histogram":
+        density, edges = np.histogram(
+            x, kwargs.get("nbins", 100), density=True
+        )
+        indexes = np.searchsorted(edges[1:-1], x, side="right")
+        return np.log(density[indexes])
     raise ValueError("Invalid method specified for density estimation.")
 
 
@@ -192,7 +191,7 @@ def make_marginal_samples(
     joint_samples: np.ndarray, nsamples: Optional[int] = None
 ) -> np.ndarray:  # NOQA
     """
-    Marginal Samples.
+    Independently shuffle each column of the last nsamples rows.
 
     Reshuffles samples from joint distribution to obtain samples from the
     marginal distribution of each parameter.
@@ -205,6 +204,9 @@ def make_marginal_samples(
     Returns:
         np.ndarray: Samples from the marginal distribution of each parameter.
     """
+    joint_samples = np.asarray(joint_samples)
+    if joint_samples.ndim != 2 or not all(joint_samples.shape):
+        raise ValueError("Expected a nonempty sample-by-parameter matrix")
     if nsamples is None:
         nsamples = len(joint_samples)
     if nsamples <= 0:

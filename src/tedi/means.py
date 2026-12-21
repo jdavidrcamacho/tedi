@@ -1,4 +1,4 @@
-"""Mean functions for Gaussian or Student-t processes regression."""
+"""Mean functions for Gaussian and Student-t process regression."""
 
 import numpy as np
 
@@ -40,7 +40,7 @@ class Constant(MeanModel):
     @array_input
     def __call__(self, t: np.ndarray) -> np.ndarray:
         """
-        Evaluatenstant mean function at the given input.
+        Evaluate the constant mean function at the given input.
 
         Args:
             t (np.ndarray): Input data.
@@ -103,7 +103,7 @@ class Parabola(MeanModel):
 
     def __init__(self, quad: float, slope: float, intercept: float) -> None:
         """
-        Initializee parabolic mean function.
+        Initialize the parabolic mean function.
 
         Args:
             quad (float): The coefficient of the quadratic term.
@@ -174,20 +174,24 @@ class Sine(MeanModel):
     This class models a mean function of the form:
         m(t) = amplitude * sin((2 * pi * t / p) + phase) + displacement
 
-    Attributes:
-        _parsize (int): The number of parameters in the mean model.
+    Args:
+        amp: Wave amplitude.
+        p: Period in the same units as time.
+        phi: Phase at time zero in radians.
+        d: Vertical displacement.
     """
 
+    _period_index = 1
     _parsize = 4
 
     def __init__(self, amp: float, p: float, phi: float, d: float) -> None:
         """
-        Initializehe sinusoidal mean function.
+        Initialize the sinusoidal mean function.
 
         Args:
             amp (float): The amplitude of the sine wave.
             p (float): The period of the sine wave.
-            phi (float): The phase shift of the sine wave.
+            phi (float): Phase at time zero in radians.
             d (float): The displacement of the sine wave.
         """
         super(Sine, self).__init__(amp, p, phi, d)
@@ -217,10 +221,14 @@ class Cosine(MeanModel):
     This class models a mean function of the form:
         m(t) = amplitude * cos((2 * pi * t / P) + phase) + displacement
 
-    Attributes:
-        _parsize (int): The number of parameters in the mean model.
+    Args:
+        amp: Wave amplitude.
+        p: Period in the same units as time.
+        phi: Phase at time zero in radians.
+        d: Vertical displacement.
     """
 
+    _period_index = 1
     _parsize = 4
 
     def __init__(self, amp: float, p: float, phi: float, d: float) -> None:
@@ -230,7 +238,7 @@ class Cosine(MeanModel):
         Args:
             amp (float): The amplitude of the cosine wave.
             p (float): The period of the cosine wave.
-            phi (float): The phase shift of the cosine wave.
+            phi (float): Phase at time zero in radians.
             d (float): The displacement of the cosine wave.
         """
         super(Cosine, self).__init__(amp, p, phi, d)
@@ -254,44 +262,26 @@ class Cosine(MeanModel):
 
 
 class Keplerian(MeanModel):
-    """
-    Keplerian mean function for modeling radial velocity (RV) signals.
+    """Model the radial velocity of a single Keplerian orbit.
 
-    This class adapts the Keplerian model for RV signals, using parameters
-    related to orbital mechanics. It calculates the RV signal based on the
-    provided parameters.
-
-    The mathematical model used is:
-        tan[phi(t) / 2] = sqrt(1 + ecc) / sqrt(1 - ecc) * tan[E(t) / 2]
-        E(t) - ecc * sin[E(t)] = M(t) = eccentric anomaly
-        M(t) = (2 * pi * t / P) + M0 = mean anomaly
-        RV = K * [cos(w + nu) + ecc * cos(w)] + offset
-    where:
-        nu = 2 * atan(sqrt((1 + ecc) / (1 - ecc)) * tan(E(t) / 2))
-
-    Attributes:
-        _parsize (int): Number of parameters in the Keplerian model (6).
-
-    Parameters:
-        p (float): Period in days.
-        ecc (float): Eccentricity.
-        k (float): RV amplitude in m/s.
-        w (float): Longitude of the periastron.
-        phi (float): Orbital phase.
-        offset (float): Offset.
-
-    Returns:
-        np.ndarray: RV signal computed from the model.
+    Args:
+        p: Positive orbital period in the same units as time.
+        k: Radial velocity semi-amplitude.
+        ecc: Eccentricity in [0, 1).
+        w: Argument of periastron in radians.
+        phi: Mean anomaly at time zero in radians.
+        offset: Systemic velocity in the same units as k.
     """
 
+    _period_index = 0
     _parsize = 6
 
     def __init__(self, p, k, ecc, w, phi, offset) -> None:
-        """Initialize Keplerian."""
+        """Store orbital elements and the velocity offset."""
         super(Keplerian, self).__init__(p, k, ecc, w, phi, offset)
 
     def __call__(self, t):
-        """Calculate Keplerian."""
+        """Return radial velocities at the supplied observation times."""
         p, k, ecc, w, phi, offset = self.pars
         return _keplerian_rv(t, p, k, ecc, w, phi, offset)
 

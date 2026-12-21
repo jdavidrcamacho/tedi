@@ -1,8 +1,5 @@
 """Kernel classes for creating and combining covariance functions."""
 
-from abc import ABC, abstractmethod
-from typing import List
-
 import numpy as np
 
 
@@ -14,6 +11,9 @@ class Kernel(object):
         pars (numpy.ndarray): Array containing the kernel's hyperparameters.
     """
 
+    requires_coordinates = False
+    white_noise = False
+
     def __init__(self, *args: float) -> None:
         """
         Initialize the kernel with its hyperparameters.
@@ -21,7 +21,9 @@ class Kernel(object):
         Args:
             *args (float): Variable number of hyperparameter values.
         """
-        self.pars: np.array[float] = np.array(args, dtype=float)  # type: ignore  # NOQA
+        self.pars = np.asarray(args, dtype=float)
+        if not np.isfinite(self.pars).all():
+            raise ValueError("Kernel parameters must be finite")
 
     def __call__(self, r: np.ndarray) -> np.ndarray:  # type: ignore
         """
@@ -99,180 +101,77 @@ class Kernel(object):
         return self.__mul__(b)
 
 
-class CompositeKernel(Kernel, ABC):
-    """
-    Abstract base class for composite kernels.
+class CompositeKernel(Kernel):
+    """Combine two kernels in parameter order, preserving nested operations."""
 
-    This class provides a structure for kernels that combine other kernels.
+    def __init__(self, k1: Kernel, k2: Kernel) -> None:
+        """Combine the parameter vectors without changing either operand."""
+        self.base_kernels = [k1, k2]
+        self.type = "composite"
+        self.pars = np.concatenate([k1.pars, k2.pars])
+        self.params_number = len(self.pars)
+        self.requires_coordinates = any(
+            k.requires_coordinates for k in self.base_kernels
+        )
 
-    Attributes:
-        base_kernels (list[Kernel]): List of the base kernels being combined.
-    """
+    def __call__(
+        self, r: np.ndarray, s: np.ndarray | None = None
+    ) -> np.ndarray:
+        """Evaluate at lags r or at broadcastable coordinates r and s.
 
-    def __init__(self, *kernels: Kernel) -> None:
+        With one argument, composites containing harmonics interpret r as
+        coordinates relative to the origin. Pass both coordinates for general
+        nonstationary comparisons, e.g. k(t[:, None], t[None, :]).
         """
-        Initialize the composite kernel with its base kernels.
+        if s is None and not self.requires_coordinates:
+            return self._combine(*(child(r) for child in self.base_kernels))
+        return evaluate(self, r, np.zeros_like(r) if s is None else s)
 
-        Args:
-            *kernels (Kernel): Variable number of base kernel objects.
-        """
-        super().__init__()
-        self.base_kernels: List[Kernel] = list(kernels)
-        self.type: str = "composite"
-
-    @abstractmethod
-    def _operate(self, r: np.ndarray) -> np.ndarray:
-        """
-        Abstract method defining the operation of the composite kernel.
-
-        This method should be implemented by subclasses to specify the
-        way base kernels are combined (e.g., addition or multiplication).
-
-        Args:
-            r (numpy.ndarray): Difference between two data points.
-
-        Returns:
-            numpy.ndarray: Kernel value computed by the composite kernel.
-        """
-        pass
-
-    def __call__(self, r: np.ndarray) -> np.ndarray:
-        """
-        Compute the kernel value based on the composite operation.
-
-        Calls the abstract `_operate` method to perform the specific
-        combination of base kernels.
-
-        Args:
-            r (numpy.ndarray): Difference between two data points.
-
-        Returns:
-            numpy.ndarray: Kernel value computed by the composite kernel.
-        """
-        return self._operate(r)
+    def _combine(self, left: np.ndarray, right: np.ndarray) -> np.ndarray:
+        raise NotImplementedError
 
     def __repr__(self) -> str:
-        """
-        Create string representation of the composite kernel.
-
-        Returns:
-            str: String representation of the composite kernel type
-                 and base kernels.
-        """
-        op = "+" if isinstance(self, Sum) else "*"
-        return op.join([{str(k)} for k in self.base_kernels])  # type: ignore
+        """Return the two operands separated by their arithmetic operator."""
+        op = " + " if isinstance(self, Sum) else " * "
+        return op.join(map(str, self.base_kernels))
 
 
 class Sum(CompositeKernel):
-    """
-    Sum kernel representing the sum of two base kernels.
+    """Add the covariances of two independent processes."""
 
-    Attributes:
-        base_kernels (list[Kernel]): List of the base kernels being summed.
-    """
-
-    def __init__(self, k1: Kernel, k2: Kernel) -> None:
-        """
-        Initialize the sum kernel with two base kernels.
-
-        Args:
-            k1 (Kernel): First base kernel to be summed.
-            k2 (Kernel): Second base kernel to be summed.
-        """
-        super().__init__(k1, k2)
-        self.pars = np.concatenate([k1.pars, k2.pars])
-        self.params_number = sum(k.params_number for k in self.base_kernels)  # type: ignore  # NOQA
-
-    def _operate(self, r: np.ndarray) -> np.ndarray:
-        """
-        Sum of the base kernels evaluated at the input.
-
-        Args:
-            r (numpy.ndarray): Difference between two data points.
-
-        Returns:
-            numpy.ndarray: Sum of the evaluations of the base kernels at r.
-        """
-        return sum(k(r) for k in self.base_kernels)  # type: ignore
-
-    def __repr__(self) -> str:
-        """
-        Return string representation of the composite kernel.
-
-        Returns:
-            str: String representation of the composite kernel type
-                 and base kernels.
-        """
-        return "{0} + {1}".format(self.base_kernels[0], self.base_kernels[1])
-
-    def __call__(self, r: np.ndarray) -> np.ndarray:
-        """
-        Compute the kernel value based on the composite operation.
-
-        Args:
-            r (numpy.ndarray): Difference between two data points.
-
-        Returns:
-            numpy.ndarray: Kernel value computed by the composite kernel.
-        """
-        return self.base_kernels[0](r) + self.base_kernels[1](r)
+    def _combine(self, left: np.ndarray, right: np.ndarray) -> np.ndarray:
+        return left + right
 
 
 class Product(CompositeKernel):
-    """
-    Product kernel representing the product of two base kernels.
+    """Multiply two kernels element by element."""
 
-    This kernel computes the product of the evaluations of two base kernels.
+    def _combine(self, left: np.ndarray, right: np.ndarray) -> np.ndarray:
+        return left * right
 
-    Attributes:
-        base_kernels (list[Kernel]): List of the base kernels being multiplied.
-    """
 
-    def __init__(self, k1: Kernel, k2: Kernel) -> None:
-        """
-        Initialize the product kernel with two base kernels.
-
-        Args:
-            k1 (Kernel): First base kernel to be multiplied.
-            k2 (Kernel): Second base kernel to be multiplied.
-        """
-        super().__init__(k1, k2)
-        self.pars = np.concatenate([k1.pars, k2.pars])
-        self.params_number = sum(k.params_number for k in self.base_kernels)  # type: ignore  # NOQA
-
-    def _operate(self, r: np.ndarray) -> np.ndarray:
-        """
-        Product of the base kernels evaluated at the input.
-
-        Args:
-            r (numpy.ndarray): Difference between two data points.
-
-        Returns:
-            numpy.ndarray: Product of the evaluations of the base kernels at r.
-        """
-        return np.prod([k(r) for k in self.base_kernels], axis=0)
-
-    def __repr__(self) -> str:
-        """
-        Create string representation of the composite kernel.
-
-        Returns:
-            str: String representation of the composite kernel type
-                 and base kernels.
-        """
-        return "{0} * {1}".format(self.base_kernels[0], self.base_kernels[1])
-
-    def __call__(self, r: np.ndarray) -> np.ndarray:
-        """
-        Compute the kernel value based on the composite operation.
-
-        Args:
-            r (numpy.ndarray): Difference between two data points.
-
-        Returns:
-            numpy.ndarray: Kernel value computed by the composite kernel.
-        """
-        return self.base_kernels[0](r) * self.base_kernels[1](r)
+def evaluate(
+    kernel: Kernel,
+    r: np.ndarray,
+    s: np.ndarray,
+    *,
+    noise: bool = True,
+    lag: np.ndarray | None = None,
+) -> np.ndarray:
+    """Share lags across kernels and omit noise for latent predictions."""
+    if isinstance(kernel, CompositeKernel):
+        if lag is None:
+            lag = r - s
+        left, right = kernel.base_kernels
+        return kernel._combine(
+            evaluate(left, r, s, noise=noise, lag=lag),
+            evaluate(right, r, s, noise=noise, lag=lag),
+        )
+    if kernel.white_noise and not noise:
+        return np.zeros(np.broadcast_shapes(r.shape, s.shape))
+    if kernel.requires_coordinates:
+        return kernel(r, s)  # type: ignore[call-arg]
+    return kernel(r - s if lag is None else lag)
 
 
 def rebuild_kernel(kernel: Kernel, new_params: list[float]) -> Kernel:

@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.tedi.utils.kernels import Kernel, Product, Sum
+from tedi.utils.kernels import Kernel, Product, Sum
 
 
 class DummyKernel(Kernel):

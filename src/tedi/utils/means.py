@@ -27,6 +27,7 @@ class MeanModel(object):
     """
 
     _parsize: int = 0
+    _period_index: int | None = None
 
     def __init__(self, *pars: float) -> None:
         """
@@ -53,10 +54,10 @@ class MeanModel(object):
         Compute the mean function.
 
         Args:
-            t (numpy.ndarray): Time data points.
+            r (numpy.ndarray): Observation times.
 
         Returns:
-            numpy.ndarray: Mean value between the data points.
+            numpy.ndarray: One mean value per observation time.
 
 
         Raises:
@@ -67,13 +68,11 @@ class MeanModel(object):
 
     @classmethod
     def initialize(cls) -> "MeanModel":
-        """
-        Initialize an instance of the class, setting all parameters to 0.
-
-        Returns:
-            MeanModel: An instance of the class with all parameters set to 0.
-        """
-        return cls(*([0.0] * cls._parsize))
+        """Build a zero signal, using unit periods where required."""
+        values = [0.0] * cls._parsize
+        if cls._period_index is not None:
+            values[cls._period_index] = 1.0
+        return cls(*values)
 
     def __add__(self, other: "MeanModel") -> "Sum":
         """
@@ -92,7 +91,7 @@ class MeanModel(object):
         Define right addition operation for compatibility.
 
         Args:
-            other (MeanModel): Another mean model to add or a float.
+            other (MeanModel): Another mean model to add.
 
         Returns:
             Sum: A new instance representing the sum of the two mean models.
@@ -164,8 +163,8 @@ class Sum(MeanModel):
         return self.base_means[0].pars + self.base_means[1].pars
 
     def initialize(self):
-        """Initialize the Sum instance."""
-        pass
+        """Return a new composite with default parameters in each operand."""
+        return type(self)(*(model.initialize() for model in self.base_means))
 
     def __repr__(self) -> str:
         """
@@ -230,8 +229,8 @@ class Product(MeanModel):
         return self.base_means[0].pars + self.base_means[1].pars
 
     def initialize(self):
-        """Initialize the Product instance."""
-        pass
+        """Return a new composite with default parameters in each operand."""
+        return type(self)(*(model.initialize() for model in self.base_means))
 
     def __repr__(self) -> str:
         """

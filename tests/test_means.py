@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.tedi.means import (
+from tedi.means import (
     Constant,
     Cosine,
     Cubic,

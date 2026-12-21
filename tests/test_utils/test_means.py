@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.tedi.utils.means import MeanModel, Product, Sum, array_input
+from tedi.utils.means import MeanModel, Product, Sum, array_input
 
 
 def test_MeanModel() -> None:

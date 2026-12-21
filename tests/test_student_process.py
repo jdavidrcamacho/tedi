@@ -1,7 +1,7 @@
 import numpy as np
 
-from src.tedi import kernels, means
-from src.tedi.student_process import CreateProcess
+from tedi import kernels, means
+from tedi.student_process import CreateProcess
 
 # Setup common variables for all tests
 kernel = kernels.SquaredExponential(1.0, 1.0)

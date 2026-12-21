@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 from scipy.stats import multivariate_normal, multivariate_t
 
-from src.tedi import gaussian_process, kernels, means, student_process
-from src.tedi.utils.function import keplerian
-from src.tedi.utils.kernels import rebuild_kernel
-from src.tedi.utils.time import days_to_hmsm
+from tedi import gaussian_process, kernels, means, student_process
+from tedi.utils.function import keplerian
+from tedi.utils.kernels import rebuild_kernel
+from tedi.utils.time import days_to_hmsm
 
 
 def observations():

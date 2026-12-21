@@ -1,6 +1,6 @@
 # tedi
 
-<img align="right" width="180" height="180" src="docs/images/logo_tedi.png" alt="tedi logo">
+<img align="right" width="180" height="180" src="logo_tedi.png" alt="tedi logo">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PyPI](https://badge.fury.io/py/tedi.svg)](https://pypi.org/project/tedi/)
@@ -14,7 +14,8 @@ velocity measurements and supporting exoplanet searches.
 ---
 ## Installation
 
-Install the core library from PyPI (Python 3.11–3.14):
+This source tree supports Python 3.11–3.15. Install the latest published
+version compatible with your interpreter using
 
 ```bash
 python -m pip install tedi
@@ -49,8 +50,8 @@ prediction, uncertainty, covariance, _ = process.prediction(
 )
 ```
 
-More examples are available in [`examples/`](examples), and the project
-documentation is published on [GitHub Pages](https://jdavidrcamacho.github.io/tedi/).
+See [examples](examples/) for runnable scripts. Use Python help for the API,
+for example `help(gaussian_process.CreateProcess.prediction)`.
 
 ---
 ## Mathematical conventions
@@ -66,23 +67,18 @@ than two.
 duplicated, and is omitted from latent-function predictions.
 
 ---
-## Development
+## Compatibility notes
 
-```bash
-poetry install
-poetry run pytest
-make static-check
-```
+- `MultivariateGaussian.pdf()` returns densities. Use `logpdf()` for the
+  previous log-density behavior. Covariance matrices must be positive
+  definite. Add any required diagonal jitter explicitly.
+- `rms()` and `wrms()` use uncentered values. Subtract the ordinary or
+  weighted mean first to recover the previous scatter statistic.
+- Both processes accept `prediction(return_cov=False)` for large grids.
+  The covariance entry becomes `None` and the other entries keep their order.
+- Evidence estimates can change because zero-weight samples now count in
+  the denominator. Remove fixed parameters before fitting continuous densities.
 
-To run all examples, install their optional dependencies first:
-
-```bash
-poetry install --all-extras
-make run-examples
-```
-
-The source repository and issue tracker are hosted on
-[GitHub](https://github.com/jdavidrcamacho/tedi).
 
 ---
 ## License

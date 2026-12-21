@@ -1,4 +1,4 @@
-"""Collection of useful functions."""
+"""Orbital velocities, phase folding and root mean square statistics."""
 
 from typing import Optional, Tuple
 
@@ -111,9 +111,10 @@ def keplerian(
             Defaults to 0.
         w (float, optional): Longitude of the periastron.
             Defaults to pi.
-        tt (float, optional): Zero phase.
+        tt (float, optional): Periastron epoch in days.
             Defaults to 0.
-        phi (Optional[float], optional): Orbital phase.
+        phi (Optional[float], optional): Mean anomaly at time zero in
+            radians. Overrides tt when supplied.
             Defaults to None.
         gamma (float, optional): Constant system radial velocity.
             Defaults to 0.
@@ -126,7 +127,8 @@ def keplerian(
             - `RV` (np.ndarray): Radial velocity signal generated in m/s.
 
     Raises:
-        ValueError: If `t` is None.
+        ValueError: For missing times, p <= 0 or ecc outside [0, 1).
+        RuntimeError: If the orbital solver fails to converge.
     """
     if t is None:
         raise ValueError("Time is None")
@@ -141,13 +143,13 @@ def phase_folding(
     t: np.ndarray, y: np.ndarray, yerr: Optional[np.ndarray], period: float
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Perform phase folding of the given data according to the specified period.
+    Sort aligned nonempty vectors by phase, preserving ties.
 
     Args:
         t (np.ndarray): Time array.
         y (np.ndarray): Measurements array.
-        yerr (Optional[np.ndarray]): Measurement errors array.
-        period (float): Period to fold the data.
+        yerr (Optional[np.ndarray]): Errors, or None for zeros.
+        period (float): Positive finite period in the same units as t.
 
     Returns:
         Tuple[np.ndarray, np.ndarray, np.ndarray]: Tuple containing:
@@ -155,40 +157,42 @@ def phase_folding(
             - `folded_y` (np.ndarray): Measurements sorted.
             - `folded_yerr` (np.ndarray): Errors sorted.
     """
-    foldtimes = t / period
-    foldtimes = foldtimes % 1
-    if yerr is None:
-        yerr = np.zeros_like(y)
-
-    phase, folded_y, folded_yerr = zip(*sorted(zip(foldtimes, y, yerr)))
-    return np.array(phase), np.array(folded_y), np.array(folded_yerr)
+    t, y = np.asarray(t), np.asarray(y)
+    yerr = np.zeros_like(y) if yerr is None else np.asarray(yerr)
+    if not np.isfinite(period) or period <= 0:
+        raise ValueError("period must be finite and positive")
+    if (
+        t.ndim != 1
+        or not t.size
+        or t.shape != y.shape
+        or t.shape != yerr.shape
+    ):
+        raise ValueError("Expected nonempty vectors of equal length")
+    phase = (t / period) % 1
+    order = np.argsort(phase, kind="stable")
+    return phase[order], y[order], yerr[order]
 
 
 def rms(array: np.ndarray) -> float:
-    """
-    Compute the root mean square (RMS) of an array of measurements.
-
-    Args:
-        array (np.ndarray): Array of measurements.
-
-    Returns:
-        float: Root mean square of the measurements.
-    """
-    mu = np.mean(array)
-    return np.sqrt(np.mean((array - mu) ** 2))
+    """Return sqrt(mean(x**2)) without subtracting the sample mean."""
+    return float(np.sqrt(np.mean(np.asarray(array, dtype=float) ** 2)))
 
 
 def wrms(array: np.ndarray, weights: np.ndarray) -> float:
-    """
-    Compute the weighted root mean square (WRMS) of an array of measurements.
+    """Return sqrt(sum(w*x**2) / sum(w)) for nonnegative weights.
 
-    Args:
-        array (np.ndarray): Array of measurements.
-        weights (np.ndarray): Weights corresponding to the measurements
-            typically 1/errors**2.
-
-    Returns:
-        float: Weighted root mean square of the measurements.
+    Supply one finite weight per measurement, with positive total weight.
+    For centered scatter, subtract the weighted mean before calling.
     """
-    mu = np.average(array, weights=weights)
-    return np.sqrt(np.sum(weights * (array - mu) ** 2) / np.sum(weights))
+    values = np.asarray(array, dtype=float)
+    weights = np.asarray(weights, dtype=float)
+    if (
+        weights.shape != values.shape
+        or not np.isfinite(weights).all()
+        or np.any(weights < 0)
+        or not np.any(weights > 0)
+    ):
+        raise ValueError(
+            "Expected matching nonnegative weights with positive sum"
+        )
+    return float(np.sqrt(np.average(values**2, weights=weights)))

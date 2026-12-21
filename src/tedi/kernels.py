@@ -1,4 +1,11 @@
-"""Covariance functions for Gaussian or Student-t processes regression."""
+"""Covariance functions for time series.
+
+Use finite hyperparameters, positive periods, length scales and shape
+parameters, and a positive integer harmonic count. Amplitudes are squared.
+Stationary kernels accept arrays of time differences. Harmonic kernels take
+two broadcastable arrays of absolute coordinates in the same time units.
+Combine instances with + and * to add or multiply their covariances.
+"""
 
 import numpy as np
 
@@ -29,65 +36,44 @@ __all__ = [
 
 
 class Constant(Kernel):
-    """
-    Constant kernel representing a constant offset.
+    """Model an unknown shared offset with variance c**2.
 
-    Attributes:
-        c (float): Constant value of the kernel.
-        params_number (int): Number of hyperparameters.
+    Args:
+        c: Standard deviation of the shared offset.
     """
 
     def __init__(self, c: float) -> None:
-        """Initialize the constant kernel with its value.
-
-        Args:
-            c (float): Constant value of the kernel.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(c)
         self.c: float = c
         self.params_number: int = 1
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the constant kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points (ignored).
-
-        Returns:
-            np.ndarray: Array filled with the constant value squared.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.c**2 * np.ones_like(r)
 
 
 class WhiteNoise(Kernel):
-    """
-    White noise kernel.
+    """Add independent noise of standard deviation wn per observation.
 
-    Attributes:
-        wn (float): White noise amplitude.
-        type (str): Type of the kernel.
-        params_number (int): Number of hyperparameters.
+    Args:
+        wn: Observation noise standard deviation.
     """
+
+    white_noise = True
 
     def __init__(self, wn: float) -> None:
-        """Initialize the white noise kernel with its amplitude.
-
-        Args:
-            wn (float): White noise amplitude.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(wn)
         self.wn: float = wn
         self.type: str = "stationary"
         self.params_number: int = 1
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the white noise kernel value.
+        """Return wn**2 on the matrix diagonal or at zero vector lags.
 
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Diagonal matrix with the white noise amplitude squared.
+        Matrix entries represent observations in matching order, so
+        duplicate timestamps still have independent noise.
         """
         if r.ndim == 2:
             return self.wn**2 * np.eye(*r.shape)
@@ -95,111 +81,70 @@ class WhiteNoise(Kernel):
 
 
 class SquaredExponential(Kernel):
-    """
-    Squared Exponential kernel.
+    """Model smooth variations with a Gaussian decay in squared lag.
 
-    Also known as radial basis function (RBF) kernel, is commonly used in
-    Gaussian processes for regression and classification. It is defined by its
-    amplitude and length-scale parameters.
-
-    Attributes:
-        amp  (float): Amplitude of the kernel.
-        ell (float): Length-scale parameter.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, ell: float) -> None:
-        """Initialize the Squared Exponential kernel.
-
-        Args:
-            amp  (float): Amplitude of the kernel.
-            ell (float): Length-scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, ell)
+        if ell <= 0:
+            raise ValueError("ell must be positive")
         self.amp = amp
         self.ell = ell
         self.params_number = 2
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Squared Exponential kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed with the Squared Exponential.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * exp(-0.5 * r**2 / self.ell**2)
 
 
 class Periodic(Kernel):
-    """
-    Periodic kernel.
+    """Repeat a smooth covariance exactly every p time units.
 
-    This kernel is used to model periodic data, defined by its amplitude,
-    length-scale, and period.
-
-    Attributes:
-        amp  (float): Amplitude of the kernel.
-        ell (float): Length-scale parameter.
-        p (float): Period of the kernel.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        p: Positive period in time units.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, p: float, ell: float) -> None:
-        """Initialize the Periodic kernel.
-
-        Args:
-            amp  (float): Amplitude of the kernel.
-            p (float): Period of the kernel.
-            ell (float): Length-scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, p, ell)
+        if min(p, ell) <= 0:
+            raise ValueError("p, ell must be positive")
         self.amp: float = amp
         self.ell: float = ell
         self.p: float = p
         self.params_number: int = 3
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Periodic kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the Periodic function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * exp(
             -2 * sine(pi * abs(r) / self.p) ** 2 / self.ell**2
         )  # NOQA
 
 
 class QuasiPeriodic(Kernel):
-    """
-    Quasi-periodic kernel.
+    """Dampen a periodic covariance with a Gaussian envelope.
 
-    This kernel is the product of the periodic and squared exponential kernels.
-
-    Attributes:
-        amp(float): Amplitude of the kernel.
-        ell_e (float): Evolutionary time scale.
-        ell_p (float): Length scale of the periodic component.
-        p (float): Kernel periodicity.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        ell_e: Positive decay length in time units.
+        p: Positive period in time units.
+        ell_p: Positive length scale in periodic coordinates.
     """
 
     def __init__(
         self, amp: float, ell_e: float, p: float, ell_p: float
     ) -> None:  # NOQA
-        """Initialize the QuasiPeriodic kernel with its parameters.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            ell_e (float): Evolutionary time scale.
-            p (float): Kernel periodicity.
-            ell_p (float): Length scale of the periodic component.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, ell_e, p, ell_p)
+        if min(ell_e, p, ell_p) <= 0:
+            raise ValueError("ell_e, p, ell_p must be positive")
         self.amp: float = amp
         self.ell_e: float = ell_e
         self.p: float = p
@@ -207,14 +152,7 @@ class QuasiPeriodic(Kernel):
         self.params_number: int = 4
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the QuasiPeriodic kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the QuasiPeriodic function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * exp(
             -2 * sine(pi * abs(r) / self.p) ** 2 / self.ell_p**2
             - r**2 / (2 * self.ell_e**2)
@@ -222,192 +160,117 @@ class QuasiPeriodic(Kernel):
 
 
 class RationalQuadratic(Kernel):
-    """
-    Rational Quadratic kernel.
+    """Mix squared exponentials over a range of length scales.
 
-    This kernel can be seen as a scale mixture (infinite sum) of squared
-    exponential kernels with different characteristic length scales.
-    It is used to model functions with varying length scales.
-
-    Attributes:
-        amp (float): Amplitude of the kernel.
-        alpha (float): Weight of large-scale and small-scale variations.
-        ell (float): Characteristic length scale that defines smoothness.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        alpha: Positive rational quadratic shape parameter.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, alpha: float, ell: float) -> None:
-        """Initialize the Rational Quadratic kernel with its parameters.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            alpha (float): Weight of large-scale and small-scale variations.
-            ell (float): Characteristic length scale that defines smoothness.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, alpha, ell)
+        if min(alpha, ell) <= 0:
+            raise ValueError("alpha, ell must be positive")
         self.amp: float = amp
         self.alpha: float = alpha
         self.ell: float = ell
         self.params_number: int = 3
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Rational Quadratic kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * (
             1 + 0.5 * r**2 / (self.alpha * self.ell**2)
         ) ** (-self.alpha)
 
 
 class Cosine(Kernel):
-    """
-    Cosine kernel.
+    """Model a sinusoid with covariance amp**2 * cos(2*pi*r/p).
 
-    This kernel is used to model periodic functions with a specified amplitude
-    and period.
-
-    Attributes:
-        amp (float): Amplitude of the kernel.
-        P (float): Period of the kernel.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        p: Positive period in time units.
     """
 
     def __init__(self, amp: float, p: float) -> None:
-        """Initialize the Cosine kernel with its amp and period.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            p (float): Period of the kernel.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, p)
+        if p <= 0:
+            raise ValueError("p must be positive")
         self.amp: float = amp
         self.p: float = p
         self.params_number: int = 2
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Cosine kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the Cosine function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * cosine(2 * pi * abs(r) / self.p)
 
 
 class Exponential(Kernel):
-    """
-    Exponential kernel.
+    """Model exponential decay with e-folding time ell.
 
-    This kernel is a special case of the Matern family of kernels with
-    parameter v = 1/2.
-
-    Attributes:
-        amp (float): Amplitude of the kernel.
-        ell (float): Characteristic length scale.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, ell: float) -> None:
-        """Initialize the Exponential kernel with its amp and length scale.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            ell (float): Characteristic length scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, ell)
+        if ell <= 0:
+            raise ValueError("ell must be positive")
         self.amp: float = amp
         self.ell: float = ell
         self.params_number: int = 2
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Exponential kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the Exponential function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * exp(-abs(r) / self.ell)
 
 
 class Matern32(Kernel):
-    """
-    Matern 3/2 kernel.
+    """Use a Matérn covariance with smoothness 3/2.
 
-    This kernel is a special case of the Matern family with parameter v = 3/2.
-
-    Attributes:
-        amp (float): Amplitude of the kernel.
-        ell (float): Characteristic length scale.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, ell: float) -> None:
-        """Initialize the Matern 3/2 kernel with its amp and length scale.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            ell (float): Characteristic length scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, ell)
+        if ell <= 0:
+            raise ValueError("ell must be positive")
         self.amp: float = amp
         self.ell: float = ell
         self.params_number: int = 2
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Matern 3/2 kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the Matern 3/2 function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         sqrt_3_r_ell = sqrt(3) * abs(r) / self.ell
         return self.amp**2 * (1 + sqrt_3_r_ell) * exp(-sqrt_3_r_ell)
 
 
 class Matern52(Kernel):
-    """
-    Matern 5/2 kernel.
+    """Use a Matérn covariance with smoothness 5/2.
 
-    This kernel is a special case of the Matern family with parameter v = 5/2.
-
-    Attributes:
-        amp (float): Amplitude of the kernel.
-        ell (float): Characteristic length scale.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, ell: float) -> None:
-        """Initialize the Matern 5/2 kernel with its amp and length scale.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            ell (float): Characteristic length scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, ell)
+        if ell <= 0:
+            raise ValueError("ell must be positive")
         self.amp: float = amp
         self.ell: float = ell
         self.params_number: int = 2
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Matern 5/2 kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the Matern 5/2 function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         abs_r, sqrt_5 = abs(r), sqrt(5)
         minus_sqrt_5_r_ell = -sqrt_5 * abs_r / self.ell
         return (
@@ -422,39 +285,23 @@ class Matern52(Kernel):
 
 
 class RQP(Kernel):
-    """
-    Product of the periodic kernel and the rational quadratic kernel.
+    """Dampen a periodic kernel with a rational quadratic envelope.
 
-    This kernel combines the properties of the periodic kernel and the rational
-    quadratic kernel. The behavior of the RQP kernel changes with the parameter
-    alpha. As alpha approaches infinity, it approaches the quasi-periodic
-    kernel; as alpha approaches zero, it approaches the periodic kernel.
-
-    There exists an optimal range for alpha where the RQP kernel often performs
-    better than the quasi-periodic kernel.
-
-    Attributes:
-        amp (float): Amplitude of the kernel.
-        alpha (float): Parameter of the rational quadratic kernel.
-        ell_e (float): Aperiodic length scale.
-        P (float): Periodicity of the kernel.
-        ell_p (float): Periodic length scale.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        alpha: Positive rational quadratic shape parameter.
+        ell_e: Positive decay length in time units.
+        p: Positive period in time units.
+        ell_p: Positive length scale in periodic coordinates.
     """
 
     def __init__(
         self, amp: float, alpha: float, ell_e: float, p: float, ell_p: float
     ) -> None:
-        """Initialize the RQP kernel with its parameters.
-
-        Args:
-            amp  (float): Amplitude of the kernel.
-            alpha (float): Parameter of the rational quadratic kernel.
-            ell_e (float): Aperiodic length scale.
-            P (float): Periodicity of the kernel.
-            ell_p (float): Periodic length scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, alpha, ell_e, p, ell_p)
+        if min(alpha, ell_e, p, ell_p) <= 0:
+            raise ValueError("alpha, ell_e, p, ell_p must be positive")
         self.amp = amp
         self.alpha = alpha
         self.ell_e = ell_e
@@ -463,7 +310,7 @@ class RQP(Kernel):
         self.params_number = 5
 
     def __call__(self, r):
-        """Calculate Kernel."""
+        """Return covariance for each lag in r, preserving its shape."""
         per_component = exp(
             -2 * sine(pi * abs(r) / self.p) ** 2 / self.ell_p**2
         )  # NOQA
@@ -476,39 +323,26 @@ class RQP(Kernel):
 
 
 class Paciorek(Kernel):
-    """
-    Modified Paciorek's kernel (stationary version).
+    """Combine two fixed length scales in a stationary covariance.
 
-    Attributes:
-        amp  (float): Amplitude of the kernel.
-        ell_1 (float): First length scale.
-        ell_2 (float): Second length scale.
-        params_number (int): Number of hyperparameters.
+    Args:
+        amp: Amplitude in measurement units.
+        ell_1: First positive length scale.
+        ell_2: Second positive length scale.
     """
 
     def __init__(self, amp: float, ell_1: float, ell_2: float) -> None:
-        """Initialize the Paciorek kernel with its amp  and length scales.
-
-        Args:
-            amp  (float): Amplitude of the kernel.
-            ell_1 (float): First length scale.
-            ell_2 (float): Second length scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, ell_1, ell_2)
+        if min(ell_1, ell_2) <= 0:
+            raise ValueError("ell_1, ell_2 must be positive")
         self.amp: float = amp
         self.ell_1: float = ell_1
         self.ell_2: float = ell_2
         self.params_number: int = 3
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the Paciorek kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed using the Paciorek function.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         length_scales = sqrt(
             2 * self.ell_1 * self.ell_2 / (self.ell_1**2 + self.ell_2**2)
         )
@@ -517,43 +351,26 @@ class Paciorek(Kernel):
 
 
 class PiecewiseSE(Kernel):
-    """
-    Product of the Squared Exp kernel and a piecewise polynomial kernel.
+    """Taper a squared exponential to zero at lag eta3/2.
 
-    This kernel combines a squared exponential (SE) kernel with a piecewise
-    polynomial kernel to model data with both smooth and piecewise behaviors.
-    The resulting kernel adapts to both smooth variations and abrupt changes.
-
-    Attributes:
-        eta1 (float): Amplitude of the squared exponential kernel.
-        eta2 (float): Length scale of the squared exponential kernel.
-        eta3 (float): Periodic repetition scale for the piecewise kernel.
-        params_number (int): Number of hyperparameters.
+    Args:
+        eta1: Amplitude in measurement units.
+        eta2: Positive correlation length in time units.
+        eta3: Positive full width of the support interval.
     """
 
     def __init__(self, eta1: float, eta2: float, eta3: float) -> None:
-        """Initialize the PiecewiseSE kernel with its parameters.
-
-        Args:
-            eta1 (float): Amplitude of the squared exponential kernel.
-            eta2 (float): Length scale of the squared exponential kernel.
-            eta3 (float): Periodic repetition scale for the piecewise kernel.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(eta1, eta2, eta3)
+        if min(eta2, eta3) <= 0:
+            raise ValueError("eta2, eta3 must be positive")
         self.eta1: float = eta1
         self.eta2: float = eta2
         self.eta3: float = eta3
         self.params_number: int = 3
 
     def __call__(self, r):
-        """Compute the PiecewiseSE kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         SE_term = self.eta1**2 * exp(-0.5 * abs(r) ** 2 / self.eta2**2)
         abs_r_normalized = abs(r / (0.5 * self.eta3))
         piecewise = (3 * abs_r_normalized + 1) * (1 - abs_r_normalized) ** 3
@@ -562,30 +379,22 @@ class PiecewiseSE(Kernel):
 
 
 class PiecewiseRQ(Kernel):
-    """
-    Product of the Rational Quadratic and Piecewise kernels.
+    """Taper a rational quadratic to zero at lag eta3/2.
 
-    Attributes:
-        eta1 (float): Amplitude of the Rational Quadratic kernel.
-        alpha (float): Parameter of the Rational Quadratic kernel that
-            controls the scale of variations.
-        eta2 (float): Length scale of the Rational Quadratic kernel.
-        eta3 (float): Periodic repetition scale for the piecewise kernel.
-        params_number (int): Number of hyperparameters.
+    Args:
+        eta1: Amplitude in measurement units.
+        alpha: Positive rational quadratic shape parameter.
+        eta2: Positive correlation length in time units.
+        eta3: Positive full width of the support interval.
     """
 
     def __init__(
         self, eta1: float, alpha: float, eta2: float, eta3: float
     ) -> None:  # NOQA
-        """Initialize the PiecewiseRQ kernel with its parameters.
-
-        Args:
-            eta1 (float): Amplitude of the Rational Quadratic kernel.
-            alpha (float): Parameter of the Rational Quadratic kernel.
-            eta2 (float): Length scale of the Rational Quadratic kernel.
-            eta3 (float): Periodic repetition scale for the piecewise kernel.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(eta1, alpha, eta2, eta3)
+        if min(alpha, eta2, eta3) <= 0:
+            raise ValueError("alpha, eta2, eta3 must be positive")
         self.eta1: float = eta1
         self.alpha: float = alpha
         self.eta2: float = eta2
@@ -593,14 +402,7 @@ class PiecewiseRQ(Kernel):
         self.params_number: int = 4
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Compute the PiecewiseRQ kernel value.
-
-        Args:
-            r (np.ndarray): Difference between two data points.
-
-        Returns:
-            np.ndarray: Kernel value computed.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         rq_term = self.eta1**2 * (
             1 + 0.5 * abs(r) ** 2 / (self.alpha * self.eta2**2)
         ) ** (-self.alpha)
@@ -612,31 +414,20 @@ class PiecewiseRQ(Kernel):
 
 
 class NewPeriodic(Kernel):
-    """
-    Definition of a periodic kernel.
-
-    Derived from mapping the Rational Quadratic kernel to the 2D space
-    defined by u(x) = (cos(x), sin(x)).
-
+    """Apply a rational quadratic kernel to points on the unit circle.
 
     Args:
-        amp  (float): Amplitude of the kernel.
-        alpha2 (float): Alpha parameter of the Rational Quadratic mapping.
-        p (float): Period of the kernel.
-        ell (float): Length scale of the periodic component.
+        amp: Amplitude in measurement units.
+        alpha: Positive rational quadratic shape parameter.
+        p: Positive period in time units.
+        ell: Positive correlation length.
     """
 
     def __init__(self, amp: float, alpha: float, p: float, ell: float) -> None:
-        """
-        Initialize the NewPeriodic kernel with its parameters.
-
-        Args:
-            amp  (float): Amplitude of the kernel.
-            alpha (float): Alpha parameter of the Rational Quadratic kernel.
-            p (float): Period of the kernel.
-            ell (float): Length scale of the periodic component.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, alpha, p, ell)
+        if min(alpha, p, ell) <= 0:
+            raise ValueError("alpha, p, ell must be positive")
         self.amp: float = amp
         self.alpha: float = alpha
         self.p: float = p
@@ -644,18 +435,7 @@ class NewPeriodic(Kernel):
         self.params_number: int = 4
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """
-        Compute the NewPeriodic kernel value.
-
-        The kernel value is computed as a Rational Quadratic kernel applied to
-        the 2D mapped space using the function u(x) = (cos(x), sin(x)).
-
-        Args:
-            r (np.ndarray): Array of differences between data points.
-
-        Returns:
-            np.ndarray: Kernel value computed.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         return self.amp**2 * (
             1
             + 2
@@ -665,36 +445,23 @@ class NewPeriodic(Kernel):
 
 
 class QuasiNewPeriodic(Kernel):
-    """
-    Definition of a quasi-periodic kernel.
-
-    Derived from mapping the Rational Quadratic kernel to the 2D space
-    u(x) = (cos(x), sin(x)) to multiply it by a Squared Exponential kernel.
-
+    """Dampen a periodic rational quadratic with a Gaussian envelope.
 
     Args:
-        amp  (float): Amplitude of the kernel.
-        alpha (float): Alpha parameter of the Rational Quadratic kernel.
-        ell_e (float): Length scale of the aperiodic component.
-        p (float): Period of the periodic component.
-        ell_p (float): Length scale of the periodic component.
+        amp: Amplitude in measurement units.
+        alpha: Positive rational quadratic shape parameter.
+        ell_e: Positive decay length in time units.
+        p: Positive period in time units.
+        ell_p: Positive length scale in periodic coordinates.
     """
 
     def __init__(
         self, amp: float, alpha: float, ell_e: float, p: float, ell_p: float
     ) -> None:
-        """
-        Initialize the QuasiNewPeriodic kernel with its parameters.
-
-        Args:
-            amp (float): Amplitude of the kernel.
-            alpha2 (float): Alpha parameter of the Rational Quadratic kernel
-                used in the mapping.
-            ell_e (float): Length scale of the aperiodic component.
-            P (float): Period of the periodic component.
-            ell_p (float): Length scale of the periodic component.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, alpha, ell_e, p, ell_p)
+        if min(alpha, ell_e, p, ell_p) <= 0:
+            raise ValueError("alpha, ell_e, p, ell_p must be positive")
         self.amp: float = amp
         self.alpha: float = alpha
         self.ell_e: float = ell_e
@@ -703,15 +470,7 @@ class QuasiNewPeriodic(Kernel):
         self.params_number: int = 5
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """
-        Compute the QuasiNewPeriodic kernel value.
-
-        Args:
-            r (np.ndarray): Array of differences between data points.
-
-        Returns:
-            np.ndarray: Computed kernel value.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         abs_r = abs(r)
         per_component = (
             1
@@ -724,19 +483,15 @@ class QuasiNewPeriodic(Kernel):
 
 
 class NewRQP(Kernel):
-    """
-    Definition of a new quasi-periodic kernel.
-
-    Derived from mapping the rational quadratic kernel to the 2D space
-    u(x) = (cos x, sin x) to then multiply it by a rational quadratic kernel.
+    """Use rational quadratics for both periodic and decay components.
 
     Args:
-        amp  (float): Amplitude of the kernel.
-        alpha1 (float): Alpha parameter of the Rational Quadratic kernel.
-        alpha2 (float): Alpha parameter of the Rational Quadratic mapping.
-        ell_e (float): Length scale of the aperiodic component.
-        p (float): Period of the periodic component.
-        ell_p (float): Length scale of the periodic component.
+        amp: Amplitude in measurement units.
+        alpha1: Positive shape parameter of the decay envelope.
+        alpha2: Positive shape parameter of the periodic kernel.
+        ell_e: Positive decay length in time units.
+        p: Positive period in time units.
+        ell_p: Positive length scale in periodic coordinates.
     """
 
     def __init__(
@@ -748,18 +503,12 @@ class NewRQP(Kernel):
         p: float,
         ell_p: float,
     ) -> None:
-        """
-        Initialize the NewRQP kernel with its parameters.
-
-        Args:
-            amp  (float): Amplitude of the kernel.
-            alpha1 (float): Alpha parameter of the Rational Quadratic kernel.
-            alpha2 (float): Alpha parameter of the Rational Quadratic mapping.
-            ell_e (float): Length scale of the aperiodic component.
-            P (float): Period of the periodic component.
-            ell_p (float): Length scale of the periodic component.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(amp, alpha1, alpha2, ell_e, p, ell_p)
+        if min(alpha1, alpha2, ell_e, p, ell_p) <= 0:
+            raise ValueError(
+                "alpha1, alpha2, ell_e, p, ell_p must be positive"
+            )
         self.amp: float = amp
         self.alpha1: float = alpha1
         self.alpha2: float = alpha2
@@ -769,15 +518,7 @@ class NewRQP(Kernel):
         self.params_number: int = 6
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
-        """
-        Compute the NewRQP kernel value.
-
-        Args:
-            r (np.ndarray): Array of differences between data points.
-
-        Returns:
-            np.ndarray: Computed kernel value.
-        """
+        """Return covariance for each lag in r, preserving its shape."""
         abs_r = np.abs(r)
         alpha1_component = (
             1 + 0.5 * abs_r**2 / (self.alpha1 * self.ell_e**2)
@@ -803,29 +544,24 @@ def _harmonic_components(
 
 
 class HarmonicPeriodic(Kernel):
-    """
-    Definition of a periodic kernel.
-
-    Models a periodic signal with a specified number of harmonics.
+    """Compare sums of sine and cosine harmonics at two times.
 
     Args:
-        n (int): Number of harmonics in the periodic signal.
-        amp  (float): Amplitude of the kernel.
-        p (float): Period of the kernel.
-        ell (float): Length scale for the periodic component.
+        n: Positive integer number of harmonics, starting at one.
+        amp: Amplitude in measurement units.
+        p: Positive period in time units.
+        ell: Positive correlation length.
     """
 
-    def __init__(self, n: int, amp: float, p: float, ell: float) -> None:
-        """
-        Initialize the HarmonicPeriodic kernel with its parameters.
+    requires_coordinates = True
 
-        Args:
-            n (int): Number of harmonics in the periodic signal.
-            amp  (float): Amplitude of the kernel.
-            p (float): Period of the kernel.
-            ell (float): Length scale for the periodic component.
-        """
+    def __init__(self, n: int, amp: float, p: float, ell: float) -> None:
+        """Store parameters in the order used by kernel updates."""
         super().__init__(n, amp, p, ell)
+        if min(p, ell) <= 0:
+            raise ValueError("p, ell must be positive")
+        if n < 1 or int(n) != n:
+            raise ValueError("n must be a positive integer")
         self.n: int = n
         self.amp: float = amp
         self.ell: float = ell
@@ -833,15 +569,9 @@ class HarmonicPeriodic(Kernel):
         self.params_number: int = 4
 
     def __call__(self, r: np.ndarray, s: np.ndarray) -> np.ndarray:  # type: ignore  # NOQA
-        """
-        Compute the HarmonicPeriodic kernel value for given input arrays.
+        """Return covariance at broadcastable times r and s.
 
-        Args:
-            r (np.ndarray): Array of data points.
-            s (np.ndarray): Array of data points.
-
-        Returns:
-            np.ndarray: Computed kernel values.
+        Use column and row vectors to obtain a pairwise matrix.
         """
         first_cos, first_sin = _harmonic_components(r, self.n, self.p)
         second_cos, second_sin = _harmonic_components(s, self.n, self.p)
@@ -852,33 +582,27 @@ class HarmonicPeriodic(Kernel):
 
 
 class QuasiHarmonicPeriodic(Kernel):
-    """
-    Definition of a quasi-periodic kernel.
-
-    Models periodic signals with a specified number of harmonics.
+    """Apply Gaussian time decay to the harmonic covariance.
 
     Args:
-        n (int): Number of harmonics in the periodic signal.
-        amp  (float): Amplitude of the kernel.
-        ell_e (float): Aperiodic length scale.
-        p (float): Period of the kernel.
-        ell_p (float): Periodic length scale.
+        n: Positive integer number of harmonics, starting at one.
+        amp: Amplitude in measurement units.
+        ell_e: Positive decay length in time units.
+        p: Positive period in time units.
+        ell_p: Positive length scale in periodic coordinates.
     """
+
+    requires_coordinates = True
 
     def __init__(
         self, n: int, amp: float, ell_e: float, p: float, ell_p: float
     ) -> None:
-        """
-        Initialize the QuasiHarmonicPeriodic kernel with its parameters.
-
-        Args:
-            n (int): Number of harmonics in the periodic signal.
-            amp  (float): Amplitude of the kernel.
-            ell_e (float): Aperiodic length scale.
-            p (float): Period of the kernel.
-            ell_p (float): Periodic length scale.
-        """
+        """Store parameters in the order used by kernel updates."""
         super().__init__(n, amp, ell_e, p, ell_p)
+        if min(ell_e, p, ell_p) <= 0:
+            raise ValueError("ell_e, p, ell_p must be positive")
+        if n < 1 or int(n) != n:
+            raise ValueError("n must be a positive integer")
         self.n: int = n
         self.amp: float = amp
         self.ell_e: float = ell_e
@@ -887,15 +611,9 @@ class QuasiHarmonicPeriodic(Kernel):
         self.params_number: int = 5
 
     def __call__(self, r: np.ndarray, s: np.ndarray) -> np.ndarray:  # type: ignore  # NOQA
-        """
-        Compute the QuasiHarmonicPeriodic kernel value for given input arrays.
+        """Return covariance at broadcastable times r and s.
 
-        Args:
-            r (np.ndarray): Array of data points.
-            s (np.ndarray): Array of data points.
-
-        Returns:
-            np.ndarray: Computed kernel values.
+        Use column and row vectors to obtain a pairwise matrix.
         """
         first_cos, first_sin = _harmonic_components(r, self.n, self.p)
         second_cos, second_sin = _harmonic_components(s, self.n, self.p)
