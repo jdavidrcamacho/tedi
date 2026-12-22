@@ -24,7 +24,6 @@ __all__ = [
     "Matern32",
     "Matern52",
     "RQPeriodic",
-    "Paciorek",
     "PiecewiseSE",
     "PiecewiseRQ",
     "PeriodicRQ",
@@ -338,36 +337,6 @@ class RQPeriodic(Kernel):
             * per_component
             / (np.sign(rq_component) * abs(rq_component) ** self.alpha)
         )
-
-
-class Paciorek(Kernel):
-    """Paciorek covariance function.
-
-    Combine two fixed length scales in a stationary covariance.
-
-    Args:
-        amp: Amplitude in measurement units.
-        ell_1: First positive length scale.
-        ell_2: Second positive length scale.
-    """
-
-    def __init__(self, amp: float, ell_1: float, ell_2: float) -> None:
-        """Store parameters in the order used by kernel updates."""
-        super().__init__(amp, ell_1, ell_2)
-        if min(ell_1, ell_2) <= 0:
-            raise ValueError("ell_1, ell_2 must be positive")
-        self.amp: float = amp
-        self.ell_1: float = ell_1
-        self.ell_2: float = ell_2
-        self.params_number: int = 3
-
-    def __call__(self, r: np.ndarray) -> np.ndarray:
-        """Return covariance for each lag in r, preserving its shape."""
-        length_scales = sqrt(
-            2 * self.ell_1 * self.ell_2 / (self.ell_1**2 + self.ell_2**2)
-        )
-        exp_decay = exp(-2 * r * r / (self.ell_1**2 + self.ell_2**2))
-        return self.amp**2 * length_scales * exp_decay
 
 
 class PiecewiseSE(Kernel):

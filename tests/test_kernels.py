@@ -8,7 +8,6 @@ from tedi.kernels import (
     HarmonicPeriodic,
     Matern32,
     Matern52,
-    Paciorek,
     Periodic,
     PeriodicRQ,
     PiecewiseRQ,
@@ -132,17 +131,6 @@ def test_RQPeriodic() -> None:
     per_component = np.exp(-2 * np.sin(np.pi * np.abs(r) / p) ** 2 / ell_p**2)
     rq_component = 1 + r**2 / (2 * alpha * ell_e**2)
     expected = amp**2 * per_component / np.abs(rq_component) ** alpha
-    result = kernel(r)
-    assert np.allclose(result, expected), f"Expected {expected}, got {result}"
-
-
-def test_Paciorek() -> None:
-    amp, ell_1, ell_2 = 1.0, 1.0, 2.0
-    r = np.array([0.5, 1.0, 1.5])
-    kernel = Paciorek(amp, ell_1, ell_2)
-    length_scales = np.sqrt(2 * ell_1 * ell_2 / (ell_1**2 + ell_2**2))
-    exp_decay = np.exp(-2 * r**2 / (ell_1**2 + ell_2**2))
-    expected = amp**2 * length_scales * exp_decay
     result = kernel(r)
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
