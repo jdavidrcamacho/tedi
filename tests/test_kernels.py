@@ -1,23 +1,23 @@
 import numpy as np
 
 from tedi.kernels import (
-    RQP,
     Constant,
     Cosine,
+    DoubleRQPeriodic,
     Exponential,
     HarmonicPeriodic,
     Matern32,
     Matern52,
-    NewPeriodic,
-    NewRQP,
     Paciorek,
     Periodic,
+    PeriodicRQ,
     PiecewiseRQ,
     PiecewiseSE,
     QuasiHarmonicPeriodic,
-    QuasiNewPeriodic,
     QuasiPeriodic,
+    QuasiPeriodicRQ,
     RationalQuadratic,
+    RQPeriodic,
     SquaredExponential,
     WhiteNoise,
 )
@@ -125,10 +125,10 @@ def test_Matern52() -> None:
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
 
-def test_RQP() -> None:
+def test_RQPeriodic() -> None:
     amp, alpha, ell_e, p, ell_p = 1.0, 0.5, 1.0, 2.0, 2.0
     r = np.array([0.5, 1.0, 1.5])
-    kernel = RQP(amp, alpha, ell_e, p, ell_p)
+    kernel = RQPeriodic(amp, alpha, ell_e, p, ell_p)
     per_component = np.exp(-2 * np.sin(np.pi * np.abs(r) / p) ** 2 / ell_p**2)
     rq_component = 1 + r**2 / (2 * alpha * ell_e**2)
     expected = amp**2 * per_component / np.abs(rq_component) ** alpha
@@ -175,10 +175,10 @@ def test_PiecewiseRQ() -> None:
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
 
-def test_NewPeriodic() -> None:
+def test_PeriodicRQ() -> None:
     amp, alpha, p, ell = 1.0, 0.5, 2.0, 1.0
     r = np.array([0.5, 1.0, 1.5])
-    kernel = NewPeriodic(amp, alpha, p, ell)
+    kernel = PeriodicRQ(amp, alpha, p, ell)
 
     expected = amp**2 * (
         1 + 2 * np.sin(np.pi * np.abs(r) / p) ** 2 / (alpha * ell**2)
@@ -188,10 +188,10 @@ def test_NewPeriodic() -> None:
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
 
-def test_QuasiNewPeriodic() -> None:
+def test_QuasiPeriodicRQ() -> None:
     amp, alpha, ell_e, p, ell_p = 1.0, 0.5, 1.5, 2.0, 1.0
     r = np.array([0.5, 1.0, 1.5])
-    kernel = QuasiNewPeriodic(amp, alpha, ell_e, p, ell_p)
+    kernel = QuasiPeriodicRQ(amp, alpha, ell_e, p, ell_p)
 
     per_component = (
         1 + 2 * np.sin(np.pi * np.abs(r) / p) ** 2 / (alpha * ell_p**2)
@@ -203,10 +203,10 @@ def test_QuasiNewPeriodic() -> None:
     assert np.allclose(result, expected), f"Expected {expected}, got {result}"
 
 
-def test_NewRQP() -> None:
+def test_DoubleRQPeriodic() -> None:
     amp, alpha1, alpha2, ell_e, p, ell_p = 1.0, 0.5, 0.5, 1.5, 2.0, 1.0
     r = np.array([0.5, 1.0, 1.5])
-    kernel = NewRQP(amp, alpha1, alpha2, ell_e, p, ell_p)
+    kernel = DoubleRQPeriodic(amp, alpha1, alpha2, ell_e, p, ell_p)
 
     abs_r = np.abs(r)
     alpha1_component = (1 + 0.5 * abs_r**2 / (alpha1 * ell_e**2)) ** (-alpha1)

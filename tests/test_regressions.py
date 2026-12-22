@@ -41,7 +41,7 @@ def test_nested_kernel_update_and_parameter_count():
     new_parameters = [2, 3, 0.2, 4, 5, 6]
     process.update_kernel(new_parameters)
     assert np.allclose(process.kernel.pars, new_parameters)
-    assert kernels.NewRQP(1, 2, 3, 4, 5, 6).params_number == 6
+    assert kernels.DoubleRQPeriodic(1, 2, 3, 4, 5, 6).params_number == 6
 
 
 def test_white_noise_is_independent_for_duplicate_timestamps():

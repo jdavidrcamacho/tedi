@@ -23,13 +23,13 @@ __all__ = [
     "Exponential",
     "Matern32",
     "Matern52",
-    "RQP",
+    "RQPeriodic",
     "Paciorek",
     "PiecewiseSE",
     "PiecewiseRQ",
-    "NewPeriodic",
-    "QuasiNewPeriodic",
-    "NewRQP",
+    "PeriodicRQ",
+    "QuasiPeriodicRQ",
+    "DoubleRQPeriodic",
     "HarmonicPeriodic",
     "QuasiHarmonicPeriodic",
 ]
@@ -300,7 +300,7 @@ class Matern52(Kernel):
         )
 
 
-class RQP(Kernel):
+class RQPeriodic(Kernel):
     """Rational quadratic multiplied by a periodic covariance function.
 
     Dampen a periodic kernel with a rational quadratic envelope.
@@ -371,10 +371,10 @@ class Paciorek(Kernel):
 
 
 class PiecewiseSE(Kernel):
-    """Squared exponential function multiplied by a piecewise linear function
-    with compact support.
+    """Taper a squared exponential to zero at lag eta3/2.
 
-    Taper a squared exponential to zero at lag eta3/2.
+    Squared exponential function multiplied by a piecewise linear function
+    with compact support.
 
     Args:
         eta1: Amplitude in measurement units.
@@ -402,10 +402,11 @@ class PiecewiseSE(Kernel):
 
 
 class PiecewiseRQ(Kernel):
-    """Rational quadratic function multiplied by a piecewise linear function
+    """Taper a rational quadratic to zero at lag eta3/2.
+
+    Rational quadratic function multiplied by a piecewise linear function
     with compact support.
 
-    Taper a rational quadratic to zero at lag eta3/2.
 
     Args:
         eta1: Amplitude in measurement units.
@@ -439,8 +440,10 @@ class PiecewiseRQ(Kernel):
         return k
 
 
-class NewPeriodic(Kernel):
-    """New periodic covariance function obtained by mapping (or warping) the
+class PeriodicRQ(Kernel):
+    """Periodic mapping of a Rational Quadratic.
+
+    New periodic covariance function obtained by mapping (or warping) the
     rational quadratic function into a two-dimensional space.
 
     Args:
@@ -471,11 +474,8 @@ class NewPeriodic(Kernel):
         ) ** (-self.alpha)
 
 
-class QuasiNewPeriodic(Kernel):
-    """Multiply the new periodic covariance function with a squared exponential
-    covariance function.
-
-    Dampen a periodic rational quadratic with a Gaussian envelope.
+class QuasiPeriodicRQ(Kernel):
+    """Multiply PeriodicRQ  functionwith a squared exponential function.
 
     Args:
         amp: Amplitude in measurement units.
@@ -512,9 +512,8 @@ class QuasiNewPeriodic(Kernel):
         return self.amp**2 * per_component * exp_component
 
 
-class NewRQP(Kernel):
-    """Multiply the new periodic covariance function with a rational quadratic
-    function.
+class DoubleRQPeriodic(Kernel):
+    """Multiply PeriodicRQ with a rational quadratic function.
 
     Args:
         amp: Amplitude in measurement units.
@@ -615,7 +614,7 @@ class HarmonicPeriodic(Kernel):
 
 
 class QuasiHarmonicPeriodic(Kernel):
-    """Harmonic periodic multiplied by a squared exponential covariance function.
+    """HarmonicPeriodic multiplied by a squared exponential function.
 
     Args:
         n: Positive integer number of harmonics, starting at one.
