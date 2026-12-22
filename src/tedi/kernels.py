@@ -36,7 +36,9 @@ __all__ = [
 
 
 class Constant(Kernel):
-    """Model an unknown shared offset with variance c**2.
+    """Constant covariance function.
+
+    Model an unknown shared offset with variance c**2.
 
     Args:
         c: Standard deviation of the shared offset.
@@ -54,7 +56,9 @@ class Constant(Kernel):
 
 
 class WhiteNoise(Kernel):
-    """Add independent noise of standard deviation wn per observation.
+    """White noise covariance function.
+
+    Add independent noise of standard deviation wn per observation.
 
     Args:
         wn: Observation noise standard deviation.
@@ -81,7 +85,9 @@ class WhiteNoise(Kernel):
 
 
 class SquaredExponential(Kernel):
-    """Model smooth variations with a Gaussian decay in squared lag.
+    """Squared exponential covariance function.
+
+    Model smooth variations with a Gaussian decay in squared lag.
 
     Args:
         amp: Amplitude in measurement units.
@@ -103,7 +109,9 @@ class SquaredExponential(Kernel):
 
 
 class Periodic(Kernel):
-    """Repeat a smooth covariance exactly every p time units.
+    """Periodic covariance function.
+
+    Repeat a smooth covariance exactly every p time units.
 
     Args:
         amp: Amplitude in measurement units.
@@ -129,7 +137,9 @@ class Periodic(Kernel):
 
 
 class QuasiPeriodic(Kernel):
-    """Dampen a periodic covariance with a Gaussian envelope.
+    """Quasi-periodic covariance function.
+
+    Dampen a periodic covariance with a Gaussian envelope.
 
     Args:
         amp: Amplitude in measurement units.
@@ -160,7 +170,9 @@ class QuasiPeriodic(Kernel):
 
 
 class RationalQuadratic(Kernel):
-    """Mix squared exponentials over a range of length scales.
+    """Rational quadratic covariance function.
+
+    Mix squared exponentials over a range of length scales.
 
     Args:
         amp: Amplitude in measurement units.
@@ -186,7 +198,9 @@ class RationalQuadratic(Kernel):
 
 
 class Cosine(Kernel):
-    """Model a sinusoid with covariance amp**2 * cos(2*pi*r/p).
+    """Cosine covariance function.
+
+    Model a sinusoid with covariance amp**2 * cos(2*pi*r/p).
 
     Args:
         amp: Amplitude in measurement units.
@@ -208,7 +222,9 @@ class Cosine(Kernel):
 
 
 class Exponential(Kernel):
-    """Model exponential decay with e-folding time ell.
+    """Exponential covariance function.
+
+    Model exponential decay with e-folding time ell.
 
     Args:
         amp: Amplitude in measurement units.
@@ -230,7 +246,7 @@ class Exponential(Kernel):
 
 
 class Matern32(Kernel):
-    """Use a Matérn covariance with smoothness 3/2.
+    """Matérn covariance function with smoothness 3/2.
 
     Args:
         amp: Amplitude in measurement units.
@@ -253,7 +269,7 @@ class Matern32(Kernel):
 
 
 class Matern52(Kernel):
-    """Use a Matérn covariance with smoothness 5/2.
+    """Matérn covariance function with smoothness 5/2.
 
     Args:
         amp: Amplitude in measurement units.
@@ -285,7 +301,9 @@ class Matern52(Kernel):
 
 
 class RQP(Kernel):
-    """Dampen a periodic kernel with a rational quadratic envelope.
+    """Rational quadratic multiplied by a periodic covariance function.
+
+    Dampen a periodic kernel with a rational quadratic envelope.
 
     Args:
         amp: Amplitude in measurement units.
@@ -323,7 +341,9 @@ class RQP(Kernel):
 
 
 class Paciorek(Kernel):
-    """Combine two fixed length scales in a stationary covariance.
+    """Paciorek covariance function.
+
+    Combine two fixed length scales in a stationary covariance.
 
     Args:
         amp: Amplitude in measurement units.
@@ -351,7 +371,10 @@ class Paciorek(Kernel):
 
 
 class PiecewiseSE(Kernel):
-    """Taper a squared exponential to zero at lag eta3/2.
+    """Squared exponential function multiplied by a piecewise linear function
+    with compact support.
+
+    Taper a squared exponential to zero at lag eta3/2.
 
     Args:
         eta1: Amplitude in measurement units.
@@ -379,7 +402,10 @@ class PiecewiseSE(Kernel):
 
 
 class PiecewiseRQ(Kernel):
-    """Taper a rational quadratic to zero at lag eta3/2.
+    """Rational quadratic function multiplied by a piecewise linear function
+    with compact support.
+
+    Taper a rational quadratic to zero at lag eta3/2.
 
     Args:
         eta1: Amplitude in measurement units.
@@ -414,7 +440,8 @@ class PiecewiseRQ(Kernel):
 
 
 class NewPeriodic(Kernel):
-    """Apply a rational quadratic kernel to points on the unit circle.
+    """New periodic covariance function obtained by mapping (or warping) the
+    rational quadratic function into a two-dimensional space.
 
     Args:
         amp: Amplitude in measurement units.
@@ -445,7 +472,10 @@ class NewPeriodic(Kernel):
 
 
 class QuasiNewPeriodic(Kernel):
-    """Dampen a periodic rational quadratic with a Gaussian envelope.
+    """Multiply the new periodic covariance function with a squared exponential
+    covariance function.
+
+    Dampen a periodic rational quadratic with a Gaussian envelope.
 
     Args:
         amp: Amplitude in measurement units.
@@ -483,7 +513,8 @@ class QuasiNewPeriodic(Kernel):
 
 
 class NewRQP(Kernel):
-    """Use rational quadratics for both periodic and decay components.
+    """Multiply the new periodic covariance function with a rational quadratic
+    function.
 
     Args:
         amp: Amplitude in measurement units.
@@ -544,7 +575,9 @@ def _harmonic_components(
 
 
 class HarmonicPeriodic(Kernel):
-    """Compare sums of sine and cosine harmonics at two times.
+    """Definition of a new periodic covariance function.
+
+    Models a periodic signal with a specified number of harmonics.
 
     Args:
         n: Positive integer number of harmonics, starting at one.
@@ -582,7 +615,7 @@ class HarmonicPeriodic(Kernel):
 
 
 class QuasiHarmonicPeriodic(Kernel):
-    """Apply Gaussian time decay to the harmonic covariance.
+    """Harmonic periodic multiplied by a squared exponential covariance function.
 
     Args:
         n: Positive integer number of harmonics, starting at one.
