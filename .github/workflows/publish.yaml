@@ -4,15 +4,21 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  schedule:
+    - cron: '0 0 23 12 *'
+      timezone: Europe/Lisbon
 
 permissions: {}
 
 jobs:
   build:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    if: github.event_name != 'schedule' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      tag: ${{ github.ref_name }}
+      run_id: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +30,9 @@ jobs:
         run: |
           python -m pip install poetry==2.4.1
           poetry install --no-interaction
+          if [[ "$GITHUB_REF_NAME" == v4.1.0 && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$(TZ=Europe/Lisbon date +%s)" -ge "$(TZ=Europe/Lisbon date -d 2026-12-23 +%s)"
+          fi
           test "$(poetry version --short)" = "${GITHUB_REF_NAME#v}"
           make check-static run-tests
           poetry build
@@ -35,13 +44,48 @@ jobs:
           "$smoke_python" -I -c 'import os, tedi; from importlib.metadata import version; assert version("tedi") == os.environ["GITHUB_REF_NAME"][1:]'
       - uses: actions/upload-artifact@v4
         with:
-          name: tedi-distributions
+          name: tedi-${{ github.ref_name }}-distributions
           path: dist/
           if-no-files-found: error
 
+  scheduled-build:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      tag: ${{ steps.lookup.outputs.tag }}
+      run_id: ${{ steps.lookup.outputs.run_id }}
+    steps:
+      - name: Locate the verified tag build for the December release
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Europe/Lisbon
+        run: |
+          set -euo pipefail
+          [[ "$(date +%F)" == 2026-12-23 ]] || exit 0
+          tag=v4.1.0
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+          run_id=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yaml/runs" \
+            -f event=push -f head_sha="$sha" -f status=success \
+            --jq '.workflow_runs[0].id // empty')
+          [[ -n "$run_id" ]] || { echo "::error::No successful $tag build"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
   publish:
-    needs: build
-    if: github.event_name == 'workflow_dispatch'
+    needs: [build, scheduled-build]
+    if: >-
+      always() && !cancelled() && (
+        (github.event_name == 'workflow_dispatch' && needs.build.result == 'success') ||
+        (github.event_name == 'schedule' && needs.scheduled-build.result == 'success' &&
+         needs.scheduled-build.outputs.run_id != '')
+      )
+    outputs:
+      tag: ${{ needs.scheduled-build.outputs.tag || needs.build.outputs.tag }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -51,12 +95,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: tedi-distributions
+          name: tedi-${{ needs.scheduled-build.outputs.tag || needs.build.outputs.tag }}-distributions
           path: dist/
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.scheduled-build.outputs.run_id || needs.build.outputs.run_id }}
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
     needs: publish
+    if: always() && !cancelled() && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -64,6 +111,22 @@ jobs:
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.publish.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "tedi $GITHUB_REF_NAME" --generate-notes --latest
+          notes=()
+          if [[ "$TAG" == v4.1.0 ]]; then
+            notes=(--notes "TEDI 4.1.0 adds Python 3.15 support, lower-memory predictions and numerical fixes for regression and Bayesian evidence.
+
+          **Kernel changes**
+          - NewPeriodic → PeriodicRQ
+          - QuasiNewPeriodic → QuasiPeriodicRQ
+          - NewRQP → DoubleRQPeriodic
+          - RQP → RQPeriodic
+          - Paciorek was removed. Its fixed-scale covariance can be represented with SquaredExponential.
+
+          See the [compatibility notes](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md#compatibility-notes) for changes to density and RMS calculations.
+
+          [Install TEDI 4.1.0 from PyPI](https://pypi.org/project/tedi/4.1.0/)")
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "tedi $TAG" --generate-notes --latest "${notes[@]}"
